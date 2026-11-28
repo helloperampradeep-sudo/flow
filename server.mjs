@@ -131,6 +131,7 @@ function sanitizeUser(u) {
     id: u.id,
     name: u.name,
     email: u.email,
+    phone: u.phone || '',
     role: u.role,
     plan: u.plan,
     priceInr: u.priceInr ?? PLAN_PRICES[u.plan] ?? 0,
@@ -466,6 +467,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const email = String(body.email || '').trim().toLowerCase();
       const name = String(body.name || 'Creator').trim();
+      const phone = String(body.phone || '').trim();
       const password = String(body.password || '');
       if (!email || password.length < 4) {
         return sendJson(res, 400, { error: 'Valid email and password (min 4 chars) required.' });
@@ -478,6 +480,7 @@ const server = http.createServer(async (req, res) => {
         id: `usr_${crypto.randomUUID().slice(0, 8)}`,
         name,
         email,
+        phone,
         passwordHash: hashPassword(password),
         role: email === ADMIN_EMAIL ? 'admin' : 'user',
         plan: email === ADMIN_EMAIL ? 'owner_free' : 'free',

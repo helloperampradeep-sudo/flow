@@ -435,21 +435,24 @@
           <div class="grid-2">
             <div class="card">
               <h2>Instagram Connection</h2>
-              <p class="muted">Connect in 1 click, or enter your Meta Developer credentials below.</p>
-              <a href="/api/auth/instagram" class="btn" style="margin:6px 0 16px">📸 Connect with Instagram (1-Click)</a>
+              <p class="muted">Connect your Instagram Professional account in 1 click to start automating comments &amp; DMs.</p>
+              <a href="/api/auth/instagram" class="btn" style="margin:6px 0 12px">📸 Connect with Instagram (1-Click)</a>
 
-              <label>Instagram Account ID</label>
-              <input id="igBusinessAccountId" placeholder="e.g. 17841479733755342" />
-              <label>Manual Test Access Token</label>
-              <input id="igAccessToken" type="password" placeholder="Paste Access Token" />
-              <label>Webhook Callback URL</label>
-              <input id="webhookUrl" readonly />
-              <label>OAuth Redirect URI</label>
-              <input id="oauthRedirectUrl" readonly />
-              <label>Verify Token</label>
-              <input id="verifyToken" />
-              <button class="btn-ghost" style="margin-top:14px" onclick="saveSettings()">Save Settings</button>
-              <p id="settingsStatus" class="muted" style="margin-top:8px"></p>
+              <div id="ownerDevSettings" class="hidden" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+                <div class="muted" style="font-weight:700;margin-bottom:6px">Owner Developer Settings (Admin Only)</div>
+                <label>Instagram Account ID</label>
+                <input id="igBusinessAccountId" placeholder="e.g. 17841479733755342" />
+                <label>Manual Test Access Token</label>
+                <input id="igAccessToken" type="password" placeholder="Paste Access Token" />
+                <label>Webhook Callback URL</label>
+                <input id="webhookUrl" readonly />
+                <label>OAuth Redirect URI</label>
+                <input id="oauthRedirectUrl" readonly />
+                <label>Verify Token</label>
+                <input id="verifyToken" />
+                <button class="btn-ghost" style="margin-top:14px" onclick="saveSettings()">Save Settings</button>
+                <p id="settingsStatus" class="muted" style="margin-top:8px"></p>
+              </div>
             </div>
             <div class="card">
               <h2>Plans &amp; Upgrade</h2>
@@ -476,7 +479,10 @@
             <div class="card"><div class="stat-label">Free Users</div><div class="stat-val" id="admFreeUsers">0</div></div>
           </div>
           <div class="card">
-            <h2>Subscribers &amp; Plan Management</h2>
+            <div class="row" style="margin-bottom:12px">
+              <h2 style="margin:0">Subscribers &amp; Leads (Email + WhatsApp)</h2>
+              <button class="btn-ghost" onclick="exportLeadsCsv()">⬇ Export Leads CSV</button>
+            </div>
             <div id="adminUsersTable"></div>
           </div>
         </section>
@@ -498,6 +504,8 @@
       <div id="authNameWrap" class="hidden">
         <label>Your Name</label>
         <input id="authName" placeholder="e.g. Pradeep" />
+        <label>WhatsApp / Mobile Number (for account alerts)</label>
+        <input id="authPhone" type="tel" placeholder="e.g. +91 9876543210" />
       </div>
       <label>Email</label>
       <input id="authEmail" type="email" placeholder="you@example.com" />
@@ -561,10 +569,11 @@
       const email = document.getElementById('authEmail').value;
       const password = document.getElementById('authPassword').value;
       const name = document.getElementById('authName').value;
+      const phone = document.getElementById('authPhone').value;
       const url = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
       const res = await fetch(url, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, name })
+        body: JSON.stringify({ email, password, name, phone })
       });
       const data = await res.json();
       if (!res.ok) { document.getElementById('authError').textContent = data.error || 'Failed'; return; }
@@ -630,17 +639,21 @@
       const authBtn = document.getElementById('authBtn');
       const logoutBtn = document.getElementById('logoutBtn');
       const adminTab = document.getElementById('adminTabBtn');
+      const devBox = document.getElementById('ownerDevSettings');
       if (currentUser) {
         badge.textContent = `${currentUser.name}`;
         badge.classList.remove('hidden');
         authBtn.classList.add('hidden');
         logoutBtn.classList.remove('hidden');
-        adminTab.classList.toggle('hidden', currentUser.role !== 'admin');
+        const isAdmin = currentUser.role === 'admin';
+        adminTab.classList.toggle('hidden', !isAdmin);
+        if (devBox) devBox.classList.toggle('hidden', !isAdmin);
       } else {
         badge.classList.add('hidden');
         authBtn.classList.remove('hidden');
         logoutBtn.classList.add('hidden');
         adminTab.classList.add('hidden');
+        if (devBox) devBox.classList.add('hidden');
       }
     }
 
@@ -871,19 +884,21 @@
       await loadState();
     }
 
+    let adminUsersCache = [];
     async function loadAdminOverview() {
       const res = await fetch('/api/admin/overview');
       if (!res.ok) return;
       const data = await res.json();
+      adminUsersCache = data.users || [];
       document.getElementById('admTotalUsers').textContent = data.metrics.totalUsers;
       document.getElementById('admPaidUsers').textContent = data.metrics.paidUsers;
       document.getElementById('admRevenue').textContent = '₹' + data.metrics.monthlyRevenueInr.toLocaleString('en-IN');
       document.getElementById('admFreeUsers').textContent = data.metrics.freeUsers;
-      document.getElementById('adminUsersTable').innerHTML = data.users.map((u) => `
+      document.getElementById('adminUsersTable').innerHTML = adminUsersCache.map((u) => `
         <div class="list-item row">
           <div>
             <strong>${escapeHtml(u.name)}</strong> <span class="pill">${escapeHtml(u.role)}</span>
-            <div class="muted">${escapeHtml(u.email)} • ${escapeHtml(u.plan)} (₹${u.priceInr}/mo)</div>
+            <div class="muted">📧 ${escapeHtml(u.email)} ${u.phone ? '• 📱 ' + escapeHtml(u.phone) : ''} • ${escapeHtml(u.plan)} (₹${u.priceInr}/mo)</div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="btn-ghost" onclick="setUserPlan('${u.id}','free')">Free (₹0)</button>
@@ -893,6 +908,17 @@
           </div>
         </div>
       `).join('');
+    }
+
+    function exportLeadsCsv() {
+      const rows = [['Name', 'Email', 'WhatsApp/Phone', 'Plan', 'Monthly Price (INR)', 'Joined']];
+      adminUsersCache.forEach((u) => rows.push([u.name, u.email, u.phone || '', u.plan, u.priceInr, u.createdAt || '']));
+      const csv = rows.map((r) => r.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'flow-leads.csv';
+      a.click();
     }
 
     async function setUserPlan(userId, plan) {
