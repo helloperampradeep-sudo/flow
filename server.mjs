@@ -191,10 +191,10 @@ function renderTemplate(str, username) {
 
 async function sendInstagramGraphReply({ accessToken, commentId, recipientId, text }) {
   if (!accessToken) return { ok: true, simulated: true };
-  // Official Instagram API with Instagram Login endpoints
+  const host = String(accessToken).startsWith('IG') ? 'graph.instagram.com' : 'graph.facebook.com';
   const endpoint = commentId
-    ? `https://graph.instagram.com/v21.0/${encodeURIComponent(commentId)}/replies`
-    : `https://graph.instagram.com/v21.0/me/messages`;
+    ? `https://${host}/v21.0/${encodeURIComponent(commentId)}/replies`
+    : `https://${host}/v21.0/me/messages`;
   const payload = commentId
     ? { message: text }
     : { recipient: { id: recipientId }, message: { text } };
@@ -503,18 +503,44 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/api/instagram/media' && req.method === 'GET') {
     const db = loadDb();
-    if (!db.settings.igAccessToken) {
+    const token = db.settings.igAccessToken;
+    if (!token) {
       return sendJson(res, 200, { connected: false, media: [] });
     }
     try {
-      const resp = await fetch(
-        `https://graph.instagram.com/v21.0/me/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=12&access_token=${encodeURIComponent(db.settings.igAccessToken)}`
-      );
-      const data = await resp.json();
-      if (!resp.ok || data.error) {
-        return sendJson(res, 200, { connected: true, media: [], error: data.error?.message || 'Could not load posts' });
+      const fields = 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp';
+      if (String(token).startsWith('IG')) {
+        const resp = await fetch(
+          `https://graph.instagram.com/v21.0/me/media?fields=${fields}&limit=12&access_token=${encodeURIComponent(token)}`
+        );
+        const data = await resp.json();
+        if (!resp.ok || data.error) {
+          return sendJson(res, 200, { connected: true, media: [], error: data.error?.message || 'Could not load posts' });
+        }
+        return sendJson(res, 200, { connected: true, media: data.data || [] });
       }
-      return sendJson(res, 200, { connected: true, media: data.data || [] });
+
+      // Unified Login / Facebook Graph API token (EAA...)
+      const pagesResp = await fetch(
+        `https://graph.facebook.com/v21.0/me/accounts?fields=name,access_token,instagram_business_account{id,username,media.limit(12){${fields}}}&access_token=${encodeURIComponent(token)}`
+      );
+      const pagesData = await pagesResp.json();
+      const linkedPage = (pagesData.data || []).find((p) => p.instagram_business_account);
+      if (linkedPage?.instagram_business_account) {
+        const ig = linkedPage.instagram_business_account;
+        db.settings.igBusinessAccountId = ig.id;
+        if (ig.username) db.settings.igUsername = ig.username;
+        saveDb(db);
+        return sendJson(res, 200, { connected: true, media: ig.media?.data || [] });
+      }
+      if (pagesData.error) {
+        return sendJson(res, 200, { connected: true, media: [], error: pagesData.error.message });
+      }
+      return sendJson(res, 200, {
+        connected: true,
+        media: [],
+        error: 'No Instagram Professional account linked to your Facebook Page yet.'
+      });
     } catch (err) {
       return sendJson(res, 200, { connected: true, media: [], error: err.message });
     }
