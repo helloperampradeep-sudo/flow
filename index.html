@@ -149,6 +149,31 @@
       0%, 100% { box-shadow: 0 0 0 0 rgba(124, 92, 255, 0.5); }
       50% { box-shadow: 0 0 0 10px rgba(124, 92, 255, 0); }
     }
+    /* ManyChat-style Post Picker & Step Cards */
+    .mc-step {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; margin-bottom: 14px;
+    }
+    .mc-step-num {
+      display: inline-grid; place-items: center; width: 24px; height: 24px;
+      border-radius: 50%; background: var(--accent); color: #fff;
+      font-size: 12px; font-weight: 800; margin-right: 8px;
+    }
+    .media-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
+      gap: 10px; margin-top: 10px; max-height: 280px; overflow-y: auto;
+    }
+    .media-card {
+      background: #0f1320; border: 2px solid var(--border); border-radius: 10px;
+      overflow: hidden; cursor: pointer; position: relative; transition: border-color 0.15s;
+    }
+    .media-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(124,92,255,0.35); }
+    .media-card img { width: 100%; height: 95px; object-fit: cover; display: block; }
+    .media-cap { font-size: 11px; padding: 6px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .media-check {
+      position: absolute; top: 6px; right: 6px; background: var(--accent); color: #fff;
+      width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800;
+    }
   </style>
 </head>
 <body>
@@ -271,49 +296,74 @@
       </div>
     </section>
 
-    <!-- TAB 2: BUILDER -->
+    <!-- TAB 2: MANYCHAT-STYLE VISUAL BUILDER -->
     <section id="tab-builder" class="hidden">
-      <div class="card" style="max-width:680px;margin:0 auto">
-        <h2>Create New Comment-to-DM Rule</h2>
-        <p class="muted">Set a keyword trigger, public comment reply, and optional Follow-Gate.</p>
-
-        <label>Automation Name</label>
-        <input id="ruleName" placeholder="e.g., Free Resume Template" />
-
-        <label>Target Post / Reel</label>
-        <input id="rulePost" placeholder="e.g., Reel: How to crack interviews" />
-
-        <label>Trigger Keywords (comma-separated)</label>
-        <input id="ruleKeywords" placeholder="LINK, FREE, TEMPLATE" />
-
-        <label>Public Comment Reply (randomizes or sends this)</label>
-        <input id="rulePublicReply" value="Sent you the link in DM! Check your inbox 🔥" />
-
-        <label style="display:flex;align-items:center;gap:8px;margin-top:14px;cursor:pointer">
-          <input type="checkbox" id="ruleFollowGate" checked style="width:auto" />
-          <span>Enable Follow-Gate (Ask non-followers to follow before sending the link)</span>
-        </label>
-
-        <label>Message for Non-Followers</label>
-        <textarea id="ruleNonFollower">Hey {{username}}! 👋 Thanks for commenting! Please follow our page first so I can unlock the link for you.</textarea>
-
-        <label>Final DM Message (After Following)</label>
-        <textarea id="ruleDm">Awesome, thanks for following {{username}}! 🎉 Here is your link:</textarea>
-
-        <div class="row">
-          <div style="flex:1">
-            <label>Button Text</label>
-            <input id="ruleCtaLabel" value="Get Free Access" />
+      <div class="grid-2">
+        <div>
+          <div class="mc-step">
+            <div class="row" style="margin-bottom:8px">
+              <h3><span class="mc-step-num">1</span>Select Instagram Post or Reel</h3>
+              <button class="btn-secondary" onclick="loadInstagramMedia()">↻ Load My Posts</button>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:8px">
+              <button class="tab active" id="scopeAllBtn" onclick="setPostScope('ALL')">Any Post or Reel</button>
+              <button class="tab" id="scopeSpecificBtn" onclick="setPostScope('SPECIFIC')">Specific Post / Reel</button>
+            </div>
+            <div id="mediaPickerWrap" class="hidden">
+              <div id="mediaPickerStatus" class="muted">Loading your Instagram posts...</div>
+              <div id="mediaGrid" class="media-grid"></div>
+            </div>
           </div>
-          <div style="flex:1">
-            <label>Destination URL</label>
-            <input id="ruleCtaUrl" value="https://example.com/resource" />
+
+          <div class="mc-step">
+            <h3><span class="mc-step-num">2</span>Comment Trigger &amp; Public Reply</h3>
+            <label>Automation Name</label>
+            <input id="ruleName" placeholder="e.g., Free Guide DM" oninput="updateBuilderPreview()" />
+
+            <label>Trigger Keywords (comma-separated)</label>
+            <input id="ruleKeywords" value="LINK, GUIDE" oninput="updateBuilderPreview()" />
+
+            <label>Public Comment Reply</label>
+            <input id="rulePublicReply" value="Sent you the link in DM! Check your inbox 🔥" oninput="updateBuilderPreview()" />
+          </div>
+
+          <div class="mc-step">
+            <h3><span class="mc-step-num">3</span>Follow-Gate &amp; DM Link</h3>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer">
+              <input type="checkbox" id="ruleFollowGate" checked style="width:auto" onchange="updateBuilderPreview()" />
+              <span>Enable Follow-Gate (Ask non-followers to follow first)</span>
+            </label>
+
+            <label>Message for Non-Followers</label>
+            <textarea id="ruleNonFollower" oninput="updateBuilderPreview()">Hey {{username}}! 👋 Thanks for commenting! Please follow our page first so I can unlock the link for you.</textarea>
+
+            <label>Final DM Message (After Following)</label>
+            <textarea id="ruleDm" oninput="updateBuilderPreview()">Awesome, thanks for following {{username}}! 🎉 Here is your link:</textarea>
+
+            <div class="row">
+              <div style="flex:1">
+                <label>Button Text</label>
+                <input id="ruleCtaLabel" value="Get Free Access" oninput="updateBuilderPreview()" />
+              </div>
+              <div style="flex:1">
+                <label>Destination URL</label>
+                <input id="ruleCtaUrl" value="https://hancreative.in" oninput="updateBuilderPreview()" />
+              </div>
+            </div>
+
+            <div style="margin-top:16px;display:flex;gap:10px">
+              <button class="btn" onclick="createRule()">Save &amp; Go Live 🚀</button>
+              <button class="btn-secondary" onclick="showTab('dashboard')">Cancel</button>
+            </div>
           </div>
         </div>
 
-        <div style="margin-top:16px;display:flex;gap:10px">
-          <button class="btn" onclick="createRule()">Save Automation</button>
-          <button class="btn-secondary" onclick="showTab('dashboard')">Cancel</button>
+        <div>
+          <div class="card" style="position:sticky;top:80px">
+            <h2>Live ManyChat-Style Preview</h2>
+            <p class="muted" id="previewPostLabel">Trigger: Any Post or Reel</p>
+            <div class="phone" id="builderPhonePreview" style="min-height:420px"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -474,6 +524,9 @@
     let state = { rules: [], logs: [], stats: {}, settings: {} };
     let currentUser = null;
     let authMode = 'login';
+    let selectedPostId = 'ALL';
+    let selectedPostTitle = 'Any Post or Reel';
+    let igMediaList = [];
 
     function showTab(name) {
       ['dashboard', 'builder', 'demo', 'connect', 'admin'].forEach((t) => {
@@ -486,6 +539,83 @@
       if (name === 'demo') startDemoLoop();
       else stopDemoLoop();
       if (name === 'admin') loadAdminOverview();
+      if (name === 'builder') {
+        loadInstagramMedia();
+        updateBuilderPreview();
+      }
+    }
+
+    function setPostScope(scope) {
+      document.getElementById('scopeAllBtn').classList.toggle('active', scope === 'ALL');
+      document.getElementById('scopeSpecificBtn').classList.toggle('active', scope !== 'ALL');
+      document.getElementById('mediaPickerWrap').classList.toggle('hidden', scope === 'ALL');
+      if (scope === 'ALL') {
+        selectedPostId = 'ALL';
+        selectedPostTitle = 'Any Post or Reel';
+        updateBuilderPreview();
+      } else {
+        loadInstagramMedia();
+      }
+    }
+
+    async function loadInstagramMedia() {
+      const statusEl = document.getElementById('mediaPickerStatus');
+      const gridEl = document.getElementById('mediaGrid');
+      if (!statusEl) return;
+      statusEl.textContent = 'Loading your Instagram posts & Reels...';
+      const res = await fetch('/api/instagram/media');
+      const data = await res.json();
+      if (!data.connected) {
+        statusEl.innerHTML = 'Connect your Instagram first to see your posts here. <a href="/api/auth/instagram" style="color:var(--accent)">Connect now →</a>';
+        gridEl.innerHTML = '';
+        return;
+      }
+      igMediaList = data.media || [];
+      if (!igMediaList.length) {
+        statusEl.textContent = data.error
+          ? 'Meta API note: ' + data.error
+          : 'No posts found on this Instagram account yet.';
+        gridEl.innerHTML = '';
+        return;
+      }
+      statusEl.textContent = `Found ${igMediaList.length} posts/Reels — click one to select:`;
+      gridEl.innerHTML = igMediaList.map((m) => {
+        const img = m.thumbnail_url || m.media_url || '';
+        const cap = (m.caption || m.media_type || 'Instagram Post').slice(0, 40);
+        const isSel = selectedPostId === m.id;
+        return `
+          <div class="media-card ${isSel ? 'selected' : ''}" onclick="selectIgPost('${m.id}', '${escapeHtml(cap).replaceAll("'", '')}')">
+            ${isSel ? '<div class="media-check">✓</div>' : ''}
+            ${img ? `<img src="${escapeHtml(img)}" alt="Post" />` : '<div style="height:95px;display:grid;place-items:center;background:#1c2235">Reel/Post</div>'}
+            <div class="media-cap">${escapeHtml(cap)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectIgPost(id, title) {
+      selectedPostId = id;
+      selectedPostTitle = title || 'Selected Post';
+      loadInstagramMedia();
+      updateBuilderPreview();
+    }
+
+    function updateBuilderPreview() {
+      const box = document.getElementById('builderPhonePreview');
+      if (!box) return;
+      const kw = (document.getElementById('ruleKeywords').value || 'LINK').split(',')[0].trim() || 'LINK';
+      const pubReply = document.getElementById('rulePublicReply').value || 'Sent you a DM!';
+      const fg = document.getElementById('ruleFollowGate').checked;
+      const nonFg = (document.getElementById('ruleNonFollower').value || '').replaceAll('{{username}}', '@user');
+      const dm = (document.getElementById('ruleDm').value || '').replaceAll('{{username}}', '@user');
+      const cta = document.getElementById('ruleCtaLabel').value || 'Open Link';
+      document.getElementById('previewPostLabel').textContent = 'Trigger: ' + selectedPostTitle;
+      box.innerHTML = `
+        <div class="bubble user"><b>@user commented on "${escapeHtml(selectedPostTitle)}":</b><br/>Send ${escapeHtml(kw)} please!</div>
+        <div class="bubble bot"><b>Public Reply:</b><br/>${escapeHtml(pubReply)}</div>
+        ${fg ? `<div class="bubble bot"><b>Follow-Gate DM:</b><br/>${escapeHtml(nonFg)}<div><span class="cta-pill">I Followed — Send Link</span></div></div>` : ''}
+        <div class="bubble bot"><b>Final DM:</b><br/>${escapeHtml(dm)}<div><span class="cta-pill">${escapeHtml(cta)} ↗</span></div></div>
+      `;
     }
 
     function openAuthModal() {
@@ -835,7 +965,8 @@
     async function createRule() {
       const payload = {
         name: document.getElementById('ruleName').value,
-        postTitle: document.getElementById('rulePost').value,
+        postId: selectedPostId,
+        postTitle: selectedPostTitle,
         keywords: document.getElementById('ruleKeywords').value,
         publicReply: document.getElementById('rulePublicReply').value,
         followGateEnabled: document.getElementById('ruleFollowGate').checked,

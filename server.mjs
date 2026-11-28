@@ -12,8 +12,8 @@ const PORT = Number(process.env.PORT || 3456);
 const AUTH_SECRET = process.env.AUTH_SECRET || 'flow_secret_key_change_in_render';
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'admin@hancreative.in').toLowerCase();
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
-const META_APP_ID = process.env.META_APP_ID || '';
-const META_APP_SECRET = process.env.META_APP_SECRET || '';
+const META_APP_ID = process.env.IG_APP_ID || process.env.META_APP_ID || '';
+const META_APP_SECRET = process.env.IG_APP_SECRET || process.env.META_APP_SECRET || '';
 const APP_BASE_URL = process.env.APP_BASE_URL || 'https://flow.hancreative.in';
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -166,11 +166,14 @@ function readBody(req) {
   });
 }
 
-function matchRule(rules, commentText) {
+function matchRule(rules, commentText, mediaId) {
   const normalized = String(commentText || '').trim().toLowerCase();
   if (!normalized) return null;
   for (const rule of rules) {
     if (!rule.active) continue;
+    if (rule.postId && rule.postId !== 'ALL' && mediaId && rule.postId !== String(mediaId)) {
+      continue;
+    }
     const keywords = (rule.keywords || []).map((k) => k.trim().toLowerCase()).filter(Boolean);
     const matched =
       rule.matchType === 'exact'
@@ -187,10 +190,10 @@ function renderTemplate(str, username) {
 
 async function sendInstagramGraphReply({ accessToken, commentId, recipientId, text }) {
   if (!accessToken) return { ok: true, simulated: true };
-  // Real Meta Graph API call when IG_ACCESS_TOKEN / settings.igAccessToken is provided
+  // Official Instagram API with Instagram Login endpoints
   const endpoint = commentId
-    ? `https://graph.facebook.com/v21.0/${encodeURIComponent(commentId)}/replies`
-    : `https://graph.facebook.com/v21.0/me/messages`;
+    ? `https://graph.instagram.com/v21.0/${encodeURIComponent(commentId)}/replies`
+    : `https://graph.instagram.com/v21.0/me/messages`;
   const payload = commentId
     ? { message: text }
     : { recipient: { id: recipientId }, message: { text } };
@@ -205,11 +208,11 @@ async function sendInstagramGraphReply({ accessToken, commentId, recipientId, te
   return { ok: resp.ok, status: resp.status, simulated: false };
 }
 
-async function processAutomation(db, { username, commentText, isFollower, ruleId, commentId, senderId }) {
+async function processAutomation(db, { username, commentText, isFollower, ruleId, commentId, senderId, mediaId }) {
   const cleanUser = username.startsWith('@') ? username : `@${username}`;
   const rule = ruleId
     ? db.rules.find((r) => r.id === ruleId)
-    : matchRule(db.rules, commentText);
+    : matchRule(db.rules, commentText, mediaId);
 
   if (!rule) {
     return { matched: false, message: 'No active automation rule matched this comment.' };
@@ -312,7 +315,8 @@ const server = http.createServer(async (req, res) => {
               commentText: val.text || '',
               isFollower: false,
               commentId: val.id,
-              senderId: val.from?.id
+              senderId: val.from?.id,
+              mediaId: val.media?.id
             });
             results.push(out);
           }
@@ -385,15 +389,15 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true });
   }
 
-  // 1-Click Customer Instagram OAuth (Owner sets META_APP_ID & META_APP_SECRET once in Render)
+  // 1-Click Direct Instagram Login OAuth (no Facebook Page popup needed)
   if (pathname === '/api/auth/instagram' && req.method === 'GET') {
     if (!META_APP_ID) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end(`<!DOCTYPE html><html><body style="font-family:system-ui;max-width:560px;margin:60px auto;padding:20px"><h2>1-Click Instagram Connect Not Configured Yet</h2><p>As the Flow owner, add <code>META_APP_ID</code> and <code>META_APP_SECRET</code> in Render &rarr; Environment Variables once, and all users will be able to connect their Instagram in 1 click.</p><a href="/">Back to Flow</a></body></html>`);
+      return res.end(`<!DOCTYPE html><html><body style="font-family:system-ui;max-width:560px;margin:60px auto;padding:20px"><h2>1-Click Instagram Connect Not Configured Yet</h2><p>As the Flow owner, add <code>IG_APP_ID</code> and <code>IG_APP_SECRET</code> (from Meta Developers &rarr; Instagram &rarr; API setup with Instagram login) in Render &rarr; Environment Variables once.</p><a href="/">Back to Flow</a></body></html>`);
     }
     const redirectUri = `${APP_BASE_URL}/api/auth/instagram/callback`;
-    const scope = 'instagram_basic,instagram_manage_comments,instagram_manage_messages,pages_show_list';
-    const oauthUrl = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(META_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`;
+    const scope = 'instagram_business_basic,instagram_business_manage_comments,instagram_business_manage_messages';
+    const oauthUrl = `https://www.instagram.com/oauth/authorize?enable_fb_login=0&force_authentication=1&client_id=${encodeURIComponent(META_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scope)}`;
     res.writeHead(302, { Location: oauthUrl });
     return res.end();
   }
@@ -406,8 +410,18 @@ const server = http.createServer(async (req, res) => {
     }
     try {
       const redirectUri = `${APP_BASE_URL}/api/auth/instagram/callback`;
-      const tokenUrl = `https://graph.facebook.com/v21.0/oauth/access_token?client_id=${encodeURIComponent(META_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&client_secret=${encodeURIComponent(META_APP_SECRET)}&code=${encodeURIComponent(code)}`;
-      const tokenResp = await fetch(tokenUrl);
+      const form = new URLSearchParams({
+        client_id: META_APP_ID,
+        client_secret: META_APP_SECRET,
+        grant_type: 'authorization_code',
+        redirect_uri: redirectUri,
+        code
+      });
+      const tokenResp = await fetch('https://api.instagram.com/oauth/access_token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: form.toString()
+      });
       const tokenData = await tokenResp.json();
       if (!tokenData.access_token) {
         res.writeHead(302, { Location: '/?ig_error=token_missing' });
@@ -416,21 +430,16 @@ const server = http.createServer(async (req, res) => {
       const db = loadDb();
       const user = getSessionUser(req, db);
       let igUsername = '';
-      let igAccountId = '';
-      let activeToken = tokenData.access_token;
+      let igAccountId = String(tokenData.user_id || '');
+      const activeToken = tokenData.access_token;
 
-      // Look up linked Facebook Page & Instagram Business Account
       try {
-        const pagesResp = await fetch(
-          `https://graph.facebook.com/v21.0/me/accounts?fields=name,access_token,instagram_business_account{id,username}&access_token=${encodeURIComponent(tokenData.access_token)}`
+        const meResp = await fetch(
+          `https://graph.instagram.com/v21.0/me?fields=user_id,username&access_token=${encodeURIComponent(activeToken)}`
         );
-        const pagesData = await pagesResp.json();
-        const linkedPage = (pagesData.data || []).find((p) => p.instagram_business_account);
-        if (linkedPage) {
-          igAccountId = linkedPage.instagram_business_account.id;
-          igUsername = linkedPage.instagram_business_account.username || '';
-          if (linkedPage.access_token) activeToken = linkedPage.access_token;
-        }
+        const meData = await meResp.json();
+        if (meData.username) igUsername = meData.username;
+        if (meData.user_id) igAccountId = String(meData.user_id);
       } catch {}
 
       if (user) {
@@ -493,6 +502,25 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (pathname === '/api/instagram/media' && req.method === 'GET') {
+    const db = loadDb();
+    if (!db.settings.igAccessToken) {
+      return sendJson(res, 200, { connected: false, media: [] });
+    }
+    try {
+      const resp = await fetch(
+        `https://graph.instagram.com/v21.0/me/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=12&access_token=${encodeURIComponent(db.settings.igAccessToken)}`
+      );
+      const data = await resp.json();
+      if (!resp.ok || data.error) {
+        return sendJson(res, 200, { connected: true, media: [], error: data.error?.message || 'Could not load posts' });
+      }
+      return sendJson(res, 200, { connected: true, media: data.data || [] });
+    } catch (err) {
+      return sendJson(res, 200, { connected: true, media: [], error: err.message });
+    }
+  }
+
   if (pathname === '/api/state' && req.method === 'GET') {
     const db = loadDb();
     const stats = db.rules.reduce(
@@ -522,6 +550,7 @@ const server = http.createServer(async (req, res) => {
       const newRule = {
         id: `rule_${crypto.randomUUID().slice(0, 8)}`,
         name: String(body.name || 'Untitled Automation').trim(),
+        postId: String(body.postId || 'ALL'),
         postTitle: String(body.postTitle || 'Any Reel / Post').trim(),
         keywords: Array.isArray(body.keywords)
           ? body.keywords
