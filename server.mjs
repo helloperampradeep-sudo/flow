@@ -12,6 +12,9 @@ const PORT = Number(process.env.PORT || 3456);
 const AUTH_SECRET = process.env.AUTH_SECRET || 'flow_secret_key_change_in_render';
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'admin@hancreative.in').toLowerCase();
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+const META_APP_ID = process.env.META_APP_ID || '';
+const META_APP_SECRET = process.env.META_APP_SECRET || '';
+const APP_BASE_URL = process.env.APP_BASE_URL || 'https://flow.hancreative.in';
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -450,6 +453,51 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/auth/logout' && req.method === 'POST') {
     res.setHeader('Set-Cookie', 'flow_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
     return sendJson(res, 200, { ok: true });
+  }
+
+  // 1-Click Customer Instagram OAuth (Owner sets META_APP_ID & META_APP_SECRET once in Render)
+  if (pathname === '/api/auth/instagram' && req.method === 'GET') {
+    if (!META_APP_ID) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(`<!DOCTYPE html><html><body style="font-family:system-ui;max-width:560px;margin:60px auto;padding:20px"><h2>1-Click Instagram Connect Not Configured Yet</h2><p>As the Flow owner, add <code>META_APP_ID</code> and <code>META_APP_SECRET</code> in Render &rarr; Environment Variables once, and all users will be able to connect their Instagram in 1 click.</p><a href="/">Back to Flow</a></body></html>`);
+    }
+    const redirectUri = `${APP_BASE_URL}/api/auth/instagram/callback`;
+    const scope = 'instagram_basic,instagram_manage_comments,instagram_manage_messages,pages_show_list';
+    const oauthUrl = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(META_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`;
+    res.writeHead(302, { Location: oauthUrl });
+    return res.end();
+  }
+
+  if (pathname === '/api/auth/instagram/callback' && req.method === 'GET') {
+    const code = url.searchParams.get('code');
+    if (!code || !META_APP_ID || !META_APP_SECRET) {
+      res.writeHead(302, { Location: '/?ig_error=oauth_failed' });
+      return res.end();
+    }
+    try {
+      const redirectUri = `${APP_BASE_URL}/api/auth/instagram/callback`;
+      const tokenUrl = `https://graph.facebook.com/v21.0/oauth/access_token?client_id=${encodeURIComponent(META_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&client_secret=${encodeURIComponent(META_APP_SECRET)}&code=${encodeURIComponent(code)}`;
+      const tokenResp = await fetch(tokenUrl);
+      const tokenData = await tokenResp.json();
+      if (!tokenData.access_token) {
+        res.writeHead(302, { Location: '/?ig_error=token_missing' });
+        return res.end();
+      }
+      const db = loadDb();
+      const user = getSessionUser(req, db);
+      if (user) {
+        user.igConnected = true;
+        user.igAccessToken = tokenData.access_token;
+      }
+      db.settings.igAccessToken = tokenData.access_token;
+      db.settings.mode = 'live';
+      saveDb(db);
+      res.writeHead(302, { Location: '/?ig_connected=1' });
+      return res.end();
+    } catch {
+      res.writeHead(302, { Location: '/?ig_error=exchange_failed' });
+      return res.end();
+    }
   }
 
   if (pathname === '/api/admin/overview' && req.method === 'GET') {

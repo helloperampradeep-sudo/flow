@@ -304,19 +304,27 @@
     <section id="tab-connect" class="hidden">
       <div class="grid-2">
         <div class="card">
-          <h2>Connect Real Instagram (Meta Graph API)</h2>
-          <p class="muted">Your webhook endpoint is already live in this server. When you create a Meta App (developers.facebook.com), paste these details:</p>
+          <h2>Connect Instagram (1-Click for Users)</h2>
+          <p class="muted">Users simply click the button below and tap <b>Allow</b> on Instagram — no technical setup needed for customers!</p>
+          <a href="/api/auth/instagram" class="btn" style="display:inline-block;text-decoration:none;margin:10px 0 18px">🔗 Connect Instagram Account (1-Click)</a>
 
-          <label>Webhook Callback URL (after deploying to Render/Railway/VPS)</label>
+          <hr style="border:none;border-top:1px solid var(--border);margin:14px 0" />
+          <h3>Owner Setup (Do Once in Meta Developers)</h3>
+          <p class="muted">Add <code>META_APP_ID</code> &amp; <code>META_APP_SECRET</code> in Render Environment Variables, and set these in Meta:</p>
+
+          <label>OAuth Redirect URI (in Meta Facebook Login Settings)</label>
+          <input id="oauthRedirectUrl" readonly />
+
+          <label>Webhook Callback URL</label>
           <input id="webhookUrl" readonly />
 
           <label>Verify Token</label>
           <input id="verifyToken" />
 
-          <label>Instagram Graph Access Token (optional for live mode)</label>
+          <label>Manual Test Access Token (optional)</label>
           <input id="igAccessToken" type="password" placeholder="Paste Meta Page/IG Access Token" />
 
-          <button class="btn" style="margin-top:14px" onclick="saveSettings()">Save Meta Settings</button>
+          <button class="btn-secondary" style="margin-top:14px" onclick="saveSettings()">Save Manual Settings</button>
           <p id="settingsStatus" class="muted" style="margin-top:8px"></p>
         </div>
 
@@ -605,6 +613,7 @@
       }
 
       document.getElementById('webhookUrl').value = window.location.origin + '/api/webhook/instagram';
+      document.getElementById('oauthRedirectUrl').value = window.location.origin + '/api/auth/instagram/callback';
       document.getElementById('verifyToken').value = state.settings.verifyToken || '';
 
       renderRules();
