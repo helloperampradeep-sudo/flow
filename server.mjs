@@ -16,6 +16,8 @@ const META_APP_ID = process.env.META_APP_ID || process.env.IG_APP_ID || '';
 const META_APP_SECRET = process.env.META_APP_SECRET || process.env.IG_APP_SECRET || '';
 const IG_LOGIN_URL = process.env.IG_LOGIN_URL || '';
 const APP_BASE_URL = process.env.APP_BASE_URL || 'https://flow.hancreative.in';
+const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
+const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -76,7 +78,8 @@ const DEFAULT_DB = {
     planPriceInr: 499
   },
   rules: [],
-  logs: []
+  logs: [],
+  payments: []
 };
 
 function loadDb() {
@@ -232,14 +235,24 @@ async function sendInstagramGraphReply({ accessToken, commentId, recipientId, ig
 
 const processedCommentIds = new Set();
 
-async function processAutomation(db, { username, commentText, isFollower, ruleId, commentId, senderId, mediaId }) {
+async function processAutomation(db, { username, commentText, isFollower, ruleId, commentId, senderId, mediaId, targetUserId, targetAccount }) {
   const cleanUser = username.startsWith('@') ? username : `@${username}`;
+  const scopedRules = targetUserId
+    ? db.rules.filter((r) => !r.userId || r.userId === targetUserId)
+    : db.rules;
   const rule = ruleId
-    ? db.rules.find((r) => r.id === ruleId)
-    : matchRule(db.rules, commentText, mediaId);
+    ? scopedRules.find((r) => r.id === ruleId)
+    : matchRule(scopedRules, commentText, mediaId);
 
   if (!rule) {
     return { matched: false, message: 'No active automation rule matched this comment.' };
+  }
+
+  const owner = db.users.find((u) => u.id === (rule.userId || targetUserId));
+  const ownerPlan = owner?.plan || 'free';
+  const monthlyDms = owner?.dmsThisMonth || 0;
+  if (ownerPlan === 'free' && monthlyDms >= 100 && !ruleId) {
+    return { matched: false, message: 'Free plan monthly limit (100 DMs) reached.' };
   }
 
   rule.triggersCount += 1;
@@ -249,17 +262,23 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
     : null;
 
   const needsFollowGate = rule.followGateEnabled && !isFollower;
-  const dmText = needsFollowGate
+  let dmText = needsFollowGate
     ? renderTemplate(rule.nonFollowerMessage, cleanUser)
     : renderTemplate(rule.dmMessage, cleanUser);
 
+  if (ownerPlan === 'free') {
+    dmText += '\n\n⚡ Sent via Flow (flow.hancreative.in)';
+  }
+
   rule.dmsSentCount += 1;
+  if (owner) owner.dmsThisMonth = (owner.dmsThisMonth || 0) + 1;
   if (!needsFollowGate && rule.followGateEnabled) {
     rule.followsGainedCount += 1;
   }
 
   const logEntry = {
     id: `log_${crypto.randomUUID().slice(0, 8)}`,
+    userId: rule.userId || targetUserId || 'public',
     timestamp: new Date().toISOString(),
     ruleId: rule.id,
     ruleName: rule.name,
@@ -274,20 +293,24 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
   };
 
   db.logs.unshift(logEntry);
-  if (db.logs.length > 100) db.logs = db.logs.slice(0, 100);
+  if (db.logs.length > 200) db.logs = db.logs.slice(0, 200);
   saveDb(db);
 
-  if (db.settings.igAccessToken && (commentId || senderId)) {
+  const activeToken = targetAccount?.igAccessToken || owner?.igAccessToken || db.settings.igAccessToken;
+  const activeIgId = targetAccount?.igBusinessAccountId || owner?.igBusinessAccountId || db.settings.igBusinessAccountId;
+  const activeIgUser = targetAccount?.igUsername || owner?.igUsername || db.settings.igUsername;
+
+  if (activeToken && (commentId || senderId)) {
     if (publicReply && commentId) {
       await sendInstagramGraphReply({
-        accessToken: db.settings.igAccessToken,
+        accessToken: activeToken,
         commentId,
         text: publicReply
       }).catch(() => {});
     }
     if (commentId || senderId) {
-      const profileUrl = db.settings.igUsername
-        ? `https://www.instagram.com/${db.settings.igUsername}/`
+      const profileUrl = activeIgUser
+        ? `https://www.instagram.com/${activeIgUser}/`
         : 'https://www.instagram.com/';
       const dmButtons = needsFollowGate
         ? [
@@ -298,10 +321,10 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
             { type: 'web_url', url: rule.ctaUrl, title: (rule.ctaLabel || 'Open Link').slice(0, 20) }
           ];
       await sendInstagramGraphReply({
-        accessToken: db.settings.igAccessToken,
+        accessToken: activeToken,
         commentId,
         recipientId: senderId,
-        igAccountId: db.settings.igBusinessAccountId,
+        igAccountId: activeIgId,
         isPrivateReply: Boolean(commentId),
         text: dmText,
         buttons: dmButtons
@@ -346,6 +369,12 @@ const server = http.createServer(async (req, res) => {
       const db = loadDb();
       const results = [];
       for (const entry of payload.entry || []) {
+        const entryIgId = String(entry.id || '');
+        const matchedOwner = db.users.find(
+          (u) => u.igBusinessAccountId && String(u.igBusinessAccountId) === entryIgId
+        );
+        const activeAccount = matchedOwner || db.settings;
+
         // Handle "I Followed — Send Link" button taps (messaging_postbacks)
         for (const msgEvent of entry.messaging || []) {
           const postbackPayload = msgEvent.postback?.payload || '';
@@ -353,12 +382,11 @@ const server = http.createServer(async (req, res) => {
           if (postbackPayload.startsWith('CHECK_FOLLOW_') && senderId) {
             const ruleId = postbackPayload.replace('CHECK_FOLLOW_', '');
             const rule = db.rules.find((r) => r.id === ruleId) || db.rules[0];
-            if (rule && db.settings.igAccessToken) {
-              // Check follower status if Meta grants is_user_follow_business, otherwise deliver link
+            if (rule && activeAccount.igAccessToken) {
               let isFollowing = true;
               try {
-                const host = String(db.settings.igAccessToken).startsWith('IG') ? 'graph.instagram.com' : 'graph.facebook.com';
-                const uResp = await fetch(`https://${host}/v21.0/${encodeURIComponent(senderId)}?fields=is_user_follow_business,username&access_token=${encodeURIComponent(db.settings.igAccessToken)}`);
+                const host = String(activeAccount.igAccessToken).startsWith('IG') ? 'graph.instagram.com' : 'graph.facebook.com';
+                const uResp = await fetch(`https://${host}/v21.0/${encodeURIComponent(senderId)}?fields=is_user_follow_business,username&access_token=${encodeURIComponent(activeAccount.igAccessToken)}`);
                 const uData = await uResp.json();
                 if (typeof uData.is_user_follow_business === 'boolean') {
                   isFollowing = uData.is_user_follow_business;
@@ -369,20 +397,20 @@ const server = http.createServer(async (req, res) => {
                 rule.followsGainedCount = (rule.followsGainedCount || 0) + 1;
                 saveDb(db);
                 await sendInstagramGraphReply({
-                  accessToken: db.settings.igAccessToken,
+                  accessToken: activeAccount.igAccessToken,
                   recipientId: senderId,
-                  igAccountId: db.settings.igBusinessAccountId,
+                  igAccountId: activeAccount.igBusinessAccountId,
                   text: renderTemplate(rule.dmMessage, 'there'),
                   buttons: [{ type: 'web_url', url: rule.ctaUrl, title: (rule.ctaLabel || 'Open Link').slice(0, 20) }]
                 }).catch(() => {});
               } else {
-                const profileUrl = db.settings.igUsername
-                  ? `https://www.instagram.com/${db.settings.igUsername}/`
+                const profileUrl = activeAccount.igUsername
+                  ? `https://www.instagram.com/${activeAccount.igUsername}/`
                   : 'https://www.instagram.com/';
                 await sendInstagramGraphReply({
-                  accessToken: db.settings.igAccessToken,
+                  accessToken: activeAccount.igAccessToken,
                   recipientId: senderId,
-                  igAccountId: db.settings.igBusinessAccountId,
+                  igAccountId: activeAccount.igBusinessAccountId,
                   text: 'Looks like you haven’t followed yet! Tap Visit Profile, hit Follow, then tap below:',
                   buttons: [
                     { type: 'web_url', url: profileUrl, title: 'Visit Profile' },
@@ -402,8 +430,8 @@ const server = http.createServer(async (req, res) => {
             if (!val.id || processedCommentIds.has(val.id)) continue;
             if (val.parent_id) continue;
             const fromUser = (val.from?.username || '').toLowerCase();
-            if (db.settings.igUsername && fromUser === db.settings.igUsername.toLowerCase()) continue;
-            if (db.settings.igBusinessAccountId && String(val.from?.id) === String(db.settings.igBusinessAccountId)) continue;
+            if (activeAccount.igUsername && fromUser === activeAccount.igUsername.toLowerCase()) continue;
+            if (activeAccount.igBusinessAccountId && String(val.from?.id) === String(activeAccount.igBusinessAccountId)) continue;
             processedCommentIds.add(val.id);
             if (processedCommentIds.size > 500) processedCommentIds.clear();
 
@@ -413,7 +441,9 @@ const server = http.createServer(async (req, res) => {
               isFollower: false,
               commentId: val.id,
               senderId: val.from?.id,
-              mediaId: val.media?.id
+              mediaId: val.media?.id,
+              targetUserId: matchedOwner?.id,
+              targetAccount: activeAccount
             });
             results.push(out);
           }
@@ -597,9 +627,77 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Razorpay Billing Endpoints (Zero monthly fee)
+  if (pathname === '/api/billing/create-order' && req.method === 'POST') {
+    try {
+      const db = loadDb();
+      const user = getSessionUser(req, db);
+      if (!user) return sendJson(res, 401, { error: 'Please sign in first to upgrade.' });
+      const body = await readBody(req);
+      const plan = body.plan === 'agency' ? 'agency' : 'pro';
+      const amountInr = PLAN_PRICES[plan];
+      if (!RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET) {
+        return sendJson(res, 400, {
+          error: 'Razorpay not configured yet. Owner: add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Render Environment Variables.'
+        });
+      }
+      const auth = Buffer.from(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`).toString('base64');
+      const rResp = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Basic ${auth}` },
+        body: JSON.stringify({
+          amount: amountInr * 100,
+          currency: 'INR',
+          receipt: `flow_${user.id}_${Date.now()}`,
+          notes: { userId: user.id, plan }
+        })
+      });
+      const order = await rResp.json();
+      if (!rResp.ok) return sendJson(res, 400, { error: order.error?.description || 'Razorpay order failed' });
+      return sendJson(res, 200, { keyId: RAZORPAY_KEY_ID, order, plan, amountInr });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname === '/api/billing/verify' && req.method === 'POST') {
+    try {
+      const db = loadDb();
+      const user = getSessionUser(req, db);
+      if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
+      const body = await readBody(req);
+      const { razorpay_order_id, razorpay_payment_id, razorpay_signature, plan } = body;
+      const expected = crypto
+        .createHmac('sha256', RAZORPAY_KEY_SECRET)
+        .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+        .digest('hex');
+      if (expected !== razorpay_signature) {
+        return sendJson(res, 400, { error: 'Invalid payment signature.' });
+      }
+      const nextPlan = plan === 'agency' ? 'agency' : 'pro';
+      user.plan = nextPlan;
+      user.priceInr = PLAN_PRICES[nextPlan];
+      db.payments = db.payments || [];
+      db.payments.unshift({
+        id: razorpay_payment_id,
+        userId: user.id,
+        email: user.email,
+        plan: nextPlan,
+        amountInr: PLAN_PRICES[nextPlan],
+        createdAt: new Date().toISOString()
+      });
+      saveDb(db);
+      return sendJson(res, 200, { ok: true, user: sanitizeUser(user) });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
   if (pathname === '/api/instagram/media' && req.method === 'GET') {
     const db = loadDb();
-    const token = db.settings.igAccessToken;
+    const user = getSessionUser(req, db);
+    const token = user?.igAccessToken || db.settings.igAccessToken;
+    const igAccountId = user?.igBusinessAccountId || db.settings.igBusinessAccountId;
     if (!token) {
       return sendJson(res, 200, { connected: false, media: [] });
     }
@@ -616,14 +714,14 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { connected: true, media: data.data || [] });
       }
 
-      // If user provided direct Instagram Account ID (from Meta Unified Login), query it directly
-      if (db.settings.igBusinessAccountId) {
+      if (igAccountId) {
         const igResp = await fetch(
-          `https://graph.facebook.com/v21.0/${encodeURIComponent(db.settings.igBusinessAccountId)}?fields=id,username,media.limit(12){${fields}}&access_token=${encodeURIComponent(token)}`
+          `https://graph.facebook.com/v21.0/${encodeURIComponent(igAccountId)}?fields=id,username,media.limit(12){${fields}}&access_token=${encodeURIComponent(token)}`
         );
         const igData = await igResp.json();
         if (igResp.ok && !igData.error) {
           if (igData.username) {
+            if (user) user.igUsername = igData.username;
             db.settings.igUsername = igData.username;
             saveDb(db);
           }
@@ -631,7 +729,6 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
-      // Otherwise look up via Facebook Pages (/me/accounts)
       const pagesResp = await fetch(
         `https://graph.facebook.com/v21.0/me/accounts?fields=name,access_token,instagram_business_account{id,username,media.limit(12){${fields}}}&access_token=${encodeURIComponent(token)}`
       );
@@ -639,6 +736,10 @@ const server = http.createServer(async (req, res) => {
       const linkedPage = (pagesData.data || []).find((p) => p.instagram_business_account);
       if (linkedPage?.instagram_business_account) {
         const ig = linkedPage.instagram_business_account;
+        if (user) {
+          user.igBusinessAccountId = ig.id;
+          if (ig.username) user.igUsername = ig.username;
+        }
         db.settings.igBusinessAccountId = ig.id;
         if (ig.username) db.settings.igUsername = ig.username;
         saveDb(db);
@@ -659,7 +760,14 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/api/state' && req.method === 'GET') {
     const db = loadDb();
-    const stats = db.rules.reduce(
+    const user = getSessionUser(req, db);
+    const rules = user
+      ? db.rules.filter((r) => r.userId === user.id || !r.userId)
+      : db.rules.filter((r) => !r.userId);
+    const logs = user
+      ? db.logs.filter((l) => l.userId === user.id || !l.userId)
+      : db.logs.filter((l) => !l.userId);
+    const stats = rules.reduce(
       (acc, r) => {
         acc.totalTriggers += r.triggersCount || 0;
         acc.totalDms += r.dmsSentCount || 0;
@@ -668,13 +776,19 @@ const server = http.createServer(async (req, res) => {
       },
       { totalTriggers: 0, totalDms: 0, totalFollows: 0 }
     );
+    const activeToken = user?.igAccessToken || db.settings.igAccessToken;
+    const activeIgUser = user?.igUsername || db.settings.igUsername;
+    const activeIgId = user?.igBusinessAccountId || db.settings.igBusinessAccountId;
     return sendJson(res, 200, {
       settings: {
         ...db.settings,
-        igAccessToken: db.settings.igAccessToken ? '••••••••' : ''
+        igUsername: activeIgUser || '',
+        igBusinessAccountId: activeIgId || '',
+        mode: activeToken ? 'live' : 'simulation',
+        igAccessToken: activeToken ? '••••••••' : ''
       },
-      rules: db.rules,
-      logs: db.logs,
+      rules,
+      logs,
       stats
     });
   }
@@ -683,8 +797,10 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const db = loadDb();
+      const user = getSessionUser(req, db);
       const newRule = {
         id: `rule_${crypto.randomUUID().slice(0, 8)}`,
+        userId: user?.id || null,
         name: String(body.name || 'Untitled Automation').trim(),
         postId: String(body.postId || 'ALL'),
         postTitle: String(body.postTitle || 'Any Reel / Post').trim(),
@@ -765,15 +881,25 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const db = loadDb();
+      const user = getSessionUser(req, db);
+      const nextIgId = body.igBusinessAccountId ?? db.settings.igBusinessAccountId;
+      const nextToken =
+        body.igAccessToken && body.igAccessToken !== '••••••••'
+          ? body.igAccessToken
+          : db.settings.igAccessToken;
+      if (user) {
+        user.igBusinessAccountId = nextIgId;
+        if (body.igAccessToken && body.igAccessToken !== '••••••••') {
+          user.igAccessToken = body.igAccessToken;
+        }
+        user.igConnected = Boolean(user.igAccessToken);
+      }
       db.settings = {
         ...db.settings,
         verifyToken: body.verifyToken ?? db.settings.verifyToken,
-        igBusinessAccountId: body.igBusinessAccountId ?? db.settings.igBusinessAccountId,
-        igAccessToken:
-          body.igAccessToken && body.igAccessToken !== '••••••••'
-            ? body.igAccessToken
-            : db.settings.igAccessToken,
-        mode: db.settings.igAccessToken || body.igAccessToken ? 'live' : 'simulation'
+        igBusinessAccountId: nextIgId,
+        igAccessToken: nextToken,
+        mode: nextToken ? 'live' : 'simulation'
       };
       saveDb(db);
       return sendJson(res, 200, { ok: true, mode: db.settings.mode });

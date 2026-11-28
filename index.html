@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Flow — Instagram Comment-to-DM Automation</title>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <style>
     :root {
       --bg: #f8fafc;
@@ -451,10 +452,17 @@
               <p id="settingsStatus" class="muted" style="margin-top:8px"></p>
             </div>
             <div class="card">
-              <h2>Plans</h2>
+              <h2>Plans &amp; Upgrade</h2>
               <div class="list-item"><b>Free — ₹0/mo</b><div class="muted">Up to 100 DMs/month • Core Comment-to-DM</div></div>
-              <div class="list-item"><b>Creator Pro — ₹499/mo</b><div class="muted">Unlimited DMs • Follow-Gate • Specific Post Picker</div></div>
-              <div class="list-item"><b>Agency — ₹1,999/mo</b><div class="muted">Up to 10 Instagram accounts • Priority support</div></div>
+              <div class="list-item row">
+                <div><b>Creator Pro — ₹499/mo</b><div class="muted">Unlimited DMs • Follow-Gate • Specific Post Picker</div></div>
+                <button class="btn" onclick="startCheckout('pro')">Upgrade Pro</button>
+              </div>
+              <div class="list-item row">
+                <div><b>Agency — ₹1,999/mo</b><div class="muted">Up to 10 Instagram accounts • Priority support</div></div>
+                <button class="btn-ghost" onclick="startCheckout('agency')">Upgrade Agency</button>
+              </div>
+              <p id="billingStatus" class="muted" style="margin-top:8px"></p>
             </div>
           </div>
         </section>
@@ -563,6 +571,7 @@
       currentUser = data.user;
       updateAuthUI();
       closeAuthModal();
+      await loadState();
       if (currentUser.role === 'admin') showTab('admin');
     }
 
@@ -570,7 +579,50 @@
       await fetch('/api/auth/logout', { method: 'POST' });
       currentUser = null;
       updateAuthUI();
+      await loadState();
       showTab('dashboard');
+    }
+
+    async function startCheckout(plan) {
+      const statusEl = document.getElementById('billingStatus');
+      statusEl.textContent = 'Starting checkout...';
+      const res = await fetch('/api/billing/create-order', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        statusEl.textContent = data.error || 'Could not start checkout.';
+        if (res.status === 401) openAuthModal();
+        return;
+      }
+      if (typeof Razorpay === 'undefined') {
+        statusEl.textContent = 'Razorpay script failed to load.';
+        return;
+      }
+      const rzp = new Razorpay({
+        key: data.keyId,
+        amount: data.order.amount,
+        currency: 'INR',
+        name: 'Flow',
+        description: plan === 'agency' ? 'Agency Plan (₹1,999/mo)' : 'Creator Pro Plan (₹499/mo)',
+        order_id: data.order.id,
+        handler: async function (response) {
+          const vRes = await fetch('/api/billing/verify', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...response, plan })
+          });
+          const vData = await vRes.json();
+          if (vRes.ok) {
+            currentUser = vData.user;
+            updateAuthUI();
+            statusEl.textContent = 'Payment successful! Plan upgraded to ' + plan.toUpperCase() + ' 🎉';
+          } else {
+            statusEl.textContent = vData.error || 'Verification failed.';
+          }
+        }
+      });
+      rzp.open();
     }
 
     function updateAuthUI() {
