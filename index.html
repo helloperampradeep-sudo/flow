@@ -131,6 +131,12 @@
         <button class="tab" onclick="showTab('builder')">+ New Automation</button>
         <button class="tab" onclick="showTab('demo')">▶ Watch Demo & Guide</button>
         <button class="tab" onclick="showTab('connect')">Meta Connect & Pricing</button>
+        <button class="tab hidden" id="adminTabBtn" onclick="showTab('admin')">👑 Admin & Revenue</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span id="userBadge" class="muted hidden"></span>
+        <button id="authBtn" class="btn" onclick="openAuthModal()">Sign In / Free Account</button>
+        <button id="logoutBtn" class="btn-secondary hidden" onclick="logout()">Logout</button>
       </div>
     </div>
   </header>
@@ -333,21 +339,190 @@
         </div>
       </div>
     </section>
+    <!-- TAB 5: ADMIN & REVENUE -->
+    <section id="tab-admin" class="hidden">
+      <div class="grid-4">
+        <div class="card">
+          <div class="stat-label">Total Users</div>
+          <div class="stat-val" id="admTotalUsers">0</div>
+          <div class="stat-sub">Signed up accounts</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Paid Subscribers</div>
+          <div class="stat-val" id="admPaidUsers">0</div>
+          <div class="stat-sub">Pro &amp; Agency plans</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Monthly Revenue</div>
+          <div class="stat-val" id="admRevenue">₹0</div>
+          <div class="stat-sub">Recurring MRR</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Free Users</div>
+          <div class="stat-val" id="admFreeUsers">0</div>
+          <div class="stat-sub">Potential upgrades</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom:12px">
+          <h2>Subscribers &amp; User Management</h2>
+          <span class="muted">Upgrade yourself to "Owner Free (₹0)" or manage customer plans</span>
+        </div>
+        <div id="adminUsersTable"></div>
+      </div>
+    </section>
   </main>
+
+  <!-- LOGIN / SIGNUP MODAL -->
+  <div id="authModal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.72);display:none;align-items:center;justify-content:center;z-index:50;padding:16px">
+    <div class="card" style="max-width:420px;width:100%">
+      <div class="row" style="margin-bottom:10px">
+        <h2 id="authTitle">Sign In to Flow</h2>
+        <button class="btn-secondary" onclick="closeAuthModal()">✕</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <button class="tab active" id="modeLoginBtn" onclick="setAuthMode('login')">Sign In</button>
+        <button class="tab" id="modeRegBtn" onclick="setAuthMode('register')">Create Free Account</button>
+      </div>
+      <div id="authNameWrap" class="hidden">
+        <label>Your Name</label>
+        <input id="authName" placeholder="e.g. Pradeep" />
+      </div>
+      <label>Email</label>
+      <input id="authEmail" type="email" placeholder="you@example.com" />
+      <label>Password</label>
+      <input id="authPassword" type="password" placeholder="••••••" />
+      <p id="authError" style="color:#fca5a5;font-size:12px;margin:8px 0 0"></p>
+      <button class="btn" style="width:100%;margin-top:14px" onclick="submitAuth()">Continue</button>
+      <p class="muted" style="margin-top:10px;font-size:12px">
+        Owner Admin login: <code>admin@hancreative.in</code> / <code>admin123</code> (change via Render Env Vars).
+      </p>
+    </div>
+  </div>
 
   <script>
     let state = { rules: [], logs: [], stats: {}, settings: {} };
+    let currentUser = null;
+    let authMode = 'login';
 
     function showTab(name) {
-      ['dashboard', 'builder', 'demo', 'connect'].forEach((t) => {
+      ['dashboard', 'builder', 'demo', 'connect', 'admin'].forEach((t) => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
       });
-      document.querySelectorAll('.tab').forEach((btn, i) => {
-        const map = ['dashboard', 'builder', 'demo', 'connect'];
+      document.querySelectorAll('header .tab').forEach((btn, i) => {
+        const map = ['dashboard', 'builder', 'demo', 'connect', 'admin'];
         btn.classList.toggle('active', map[i] === name);
       });
       if (name === 'demo') startDemoLoop();
       else stopDemoLoop();
+      if (name === 'admin') loadAdminOverview();
+    }
+
+    function openAuthModal() {
+      const m = document.getElementById('authModal');
+      m.classList.remove('hidden');
+      m.style.display = 'flex';
+    }
+    function closeAuthModal() {
+      const m = document.getElementById('authModal');
+      m.classList.add('hidden');
+      m.style.display = 'none';
+    }
+    function setAuthMode(mode) {
+      authMode = mode;
+      document.getElementById('authTitle').textContent = mode === 'login' ? 'Sign In to Flow' : 'Create Free Account';
+      document.getElementById('authNameWrap').classList.toggle('hidden', mode === 'login');
+      document.getElementById('modeLoginBtn').classList.toggle('active', mode === 'login');
+      document.getElementById('modeRegBtn').classList.toggle('active', mode !== 'login');
+      document.getElementById('authError').textContent = '';
+    }
+
+    async function submitAuth() {
+      const email = document.getElementById('authEmail').value;
+      const password = document.getElementById('authPassword').value;
+      const name = document.getElementById('authName').value;
+      const url = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, name })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById('authError').textContent = data.error || 'Authentication failed';
+        return;
+      }
+      currentUser = data.user;
+      updateAuthUI();
+      closeAuthModal();
+      if (currentUser.role === 'admin') showTab('admin');
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      currentUser = null;
+      updateAuthUI();
+      showTab('dashboard');
+    }
+
+    function updateAuthUI() {
+      const badge = document.getElementById('userBadge');
+      const authBtn = document.getElementById('authBtn');
+      const logoutBtn = document.getElementById('logoutBtn');
+      const adminTab = document.getElementById('adminTabBtn');
+      if (currentUser) {
+        badge.textContent = `${currentUser.name} (${currentUser.plan})`;
+        badge.classList.remove('hidden');
+        authBtn.classList.add('hidden');
+        logoutBtn.classList.remove('hidden');
+        adminTab.classList.toggle('hidden', currentUser.role !== 'admin');
+      } else {
+        badge.classList.add('hidden');
+        authBtn.classList.remove('hidden');
+        logoutBtn.classList.add('hidden');
+        adminTab.classList.add('hidden');
+      }
+    }
+
+    async function loadMe() {
+      const res = await fetch('/api/auth/me');
+      const data = await res.json();
+      currentUser = data.user || null;
+      updateAuthUI();
+    }
+
+    async function loadAdminOverview() {
+      const res = await fetch('/api/admin/overview');
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById('admTotalUsers').textContent = data.metrics.totalUsers;
+      document.getElementById('admPaidUsers').textContent = data.metrics.paidUsers;
+      document.getElementById('admRevenue').textContent = '₹' + data.metrics.monthlyRevenueInr.toLocaleString('en-IN');
+      document.getElementById('admFreeUsers').textContent = data.metrics.freeUsers;
+      document.getElementById('adminUsersTable').innerHTML = data.users.map((u) => `
+        <div class="rule-item row">
+          <div>
+            <strong>${escapeHtml(u.name)}</strong> <span class="badge">${escapeHtml(u.role)}</span>
+            <div class="muted">${escapeHtml(u.email)} • Plan: <b>${escapeHtml(u.plan)}</b> (₹${u.priceInr}/mo)</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn-secondary" onclick="setUserPlan('${u.id}','free')">Free (₹0)</button>
+            <button class="btn-secondary" onclick="setUserPlan('${u.id}','owner_free')">Owner Free (₹0)</button>
+            <button class="btn-secondary" onclick="setUserPlan('${u.id}','pro')">Pro (₹499)</button>
+            <button class="btn-secondary" onclick="setUserPlan('${u.id}','agency')">Agency (₹1,999)</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function setUserPlan(userId, plan) {
+      await fetch('/api/admin/users/' + userId + '/plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan })
+      });
+      await loadAdminOverview();
     }
 
     const DEMO_SCENES = [
@@ -592,6 +767,7 @@
         .replaceAll('"', '&quot;');
     }
 
+    loadMe();
     loadState();
   </script>
 </body>

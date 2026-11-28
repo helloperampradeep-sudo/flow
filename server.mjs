@@ -9,10 +9,59 @@ const DATA_DIR = path.join(__dirname, 'data');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT || 3456);
+const AUTH_SECRET = process.env.AUTH_SECRET || 'flow_secret_key_change_in_render';
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'admin@hancreative.in').toLowerCase();
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
+function hashPassword(pw) {
+  return crypto.createHash('sha256').update(String(pw)).digest('hex');
+}
+
+const PLAN_PRICES = {
+  free: 0,
+  owner_free: 0,
+  pro: 499,
+  agency: 1999
+};
+
 const DEFAULT_DB = {
+  users: [
+    {
+      id: 'usr_admin',
+      name: 'Pradeep (Owner)',
+      email: ADMIN_EMAIL,
+      passwordHash: hashPassword(ADMIN_PASSWORD),
+      role: 'admin',
+      plan: 'owner_free',
+      priceInr: 0,
+      igConnected: false,
+      createdAt: new Date(Date.now() - 86400000 * 3).toISOString()
+    },
+    {
+      id: 'usr_demo1',
+      name: 'Aarav Creators',
+      email: 'aarav@example.com',
+      passwordHash: hashPassword('demo123'),
+      role: 'user',
+      plan: 'pro',
+      priceInr: 499,
+      igConnected: true,
+      createdAt: new Date(Date.now() - 86400000 * 2).toISOString()
+    },
+    {
+      id: 'usr_demo2',
+      name: 'Growth Agency IN',
+      email: 'team@growthagency.in',
+      passwordHash: hashPassword('demo123'),
+      role: 'user',
+      plan: 'agency',
+      priceInr: 1999,
+      igConnected: true,
+      createdAt: new Date(Date.now() - 86400000).toISOString()
+    }
+  ],
   settings: {
     brandName: 'Flow',
     verifyToken: 'flow_verify_2026',
@@ -102,10 +151,55 @@ function loadDb() {
     return structuredClone(DEFAULT_DB);
   }
   try {
-    return JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+    const parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+    if (!Array.isArray(parsed.users) || !parsed.users.length) {
+      parsed.users = structuredClone(DEFAULT_DB.users);
+      saveDb(parsed);
+    }
+    return parsed;
   } catch {
     return structuredClone(DEFAULT_DB);
   }
+}
+
+function signToken(payload) {
+  const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sig = crypto.createHmac('sha256', AUTH_SECRET).update(data).digest('base64url');
+  return `${data}.${sig}`;
+}
+
+function verifyToken(token) {
+  if (!token || !token.includes('.')) return null;
+  const [data, sig] = token.split('.');
+  const expected = crypto.createHmac('sha256', AUTH_SECRET).update(data).digest('base64url');
+  if (sig !== expected) return null;
+  try {
+    return JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function getSessionUser(req, db) {
+  const cookieHeader = req.headers.cookie || '';
+  const match = cookieHeader.match(/(?:^|;\s*)flow_session=([^;]+)/);
+  if (!match) return null;
+  const payload = verifyToken(decodeURIComponent(match[1]));
+  if (!payload?.id) return null;
+  return db.users.find((u) => u.id === payload.id) || null;
+}
+
+function sanitizeUser(u) {
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    role: u.role,
+    plan: u.plan,
+    priceInr: u.priceInr ?? PLAN_PRICES[u.plan] ?? 0,
+    igConnected: Boolean(u.igConnected),
+    createdAt: u.createdAt
+  };
 }
 
 function saveDb(db) {
@@ -292,6 +386,109 @@ const server = http.createServer(async (req, res) => {
         }
       }
       return sendJson(res, 200, { received: true, processed: results.length });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname === '/api/auth/me' && req.method === 'GET') {
+    const db = loadDb();
+    const user = getSessionUser(req, db);
+    return sendJson(res, 200, { user: user ? sanitizeUser(user) : null });
+  }
+
+  if (pathname === '/api/auth/register' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      const name = String(body.name || 'Creator').trim();
+      const password = String(body.password || '');
+      if (!email || password.length < 4) {
+        return sendJson(res, 400, { error: 'Valid email and password (min 4 chars) required.' });
+      }
+      const db = loadDb();
+      if (db.users.some((u) => u.email === email)) {
+        return sendJson(res, 409, { error: 'Email already registered. Please sign in.' });
+      }
+      const newUser = {
+        id: `usr_${crypto.randomUUID().slice(0, 8)}`,
+        name,
+        email,
+        passwordHash: hashPassword(password),
+        role: email === ADMIN_EMAIL ? 'admin' : 'user',
+        plan: email === ADMIN_EMAIL ? 'owner_free' : 'free',
+        priceInr: 0,
+        igConnected: false,
+        createdAt: new Date().toISOString()
+      };
+      db.users.push(newUser);
+      saveDb(db);
+      const token = signToken({ id: newUser.id, role: newUser.role });
+      res.setHeader('Set-Cookie', `flow_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax`);
+      return sendJson(res, 201, { user: sanitizeUser(newUser) });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname === '/api/auth/login' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      const db = loadDb();
+      const user = db.users.find((u) => u.email === email && u.passwordHash === hashPassword(password));
+      if (!user) return sendJson(res, 401, { error: 'Invalid email or password.' });
+      const token = signToken({ id: user.id, role: user.role });
+      res.setHeader('Set-Cookie', `flow_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax`);
+      return sendJson(res, 200, { user: sanitizeUser(user) });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname === '/api/auth/logout' && req.method === 'POST') {
+    res.setHeader('Set-Cookie', 'flow_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (pathname === '/api/admin/overview' && req.method === 'GET') {
+    const db = loadDb();
+    const user = getSessionUser(req, db);
+    if (!user || user.role !== 'admin') {
+      return sendJson(res, 403, { error: 'Admin access required.' });
+    }
+    const users = db.users.map(sanitizeUser);
+    const totalRevenueInr = users.reduce((sum, u) => sum + (u.priceInr || 0), 0);
+    const paidUsers = users.filter((u) => (u.priceInr || 0) > 0).length;
+    return sendJson(res, 200, {
+      metrics: {
+        totalUsers: users.length,
+        paidUsers,
+        freeUsers: users.length - paidUsers,
+        monthlyRevenueInr: totalRevenueInr
+      },
+      users
+    });
+  }
+
+  if (pathname.startsWith('/api/admin/users/') && pathname.endsWith('/plan') && req.method === 'POST') {
+    try {
+      const db = loadDb();
+      const admin = getSessionUser(req, db);
+      if (!admin || admin.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Admin access required.' });
+      }
+      const userId = pathname.split('/')[4];
+      const body = await readBody(req);
+      const plan = String(body.plan || 'free');
+      if (!(plan in PLAN_PRICES)) return sendJson(res, 400, { error: 'Invalid plan.' });
+      const target = db.users.find((u) => u.id === userId);
+      if (!target) return sendJson(res, 404, { error: 'User not found.' });
+      target.plan = plan;
+      target.priceInr = PLAN_PRICES[plan];
+      saveDb(db);
+      return sendJson(res, 200, { user: sanitizeUser(target) });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
     }
