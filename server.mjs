@@ -189,19 +189,32 @@ function renderTemplate(str, username) {
   return String(str || '').replaceAll('{{username}}', username);
 }
 
-async function sendInstagramGraphReply({ accessToken, commentId, recipientId, igAccountId, text, isPrivateReply }) {
+async function sendInstagramGraphReply({ accessToken, commentId, recipientId, igAccountId, text, buttons, isPrivateReply }) {
   if (!accessToken) return { ok: true, simulated: true };
   const host = String(accessToken).startsWith('IG') ? 'graph.instagram.com' : 'graph.facebook.com';
-  const endpoint = isPrivateReply
+  const endpoint = isPrivateReply || !commentId
     ? `https://${host}/v21.0/${encodeURIComponent(igAccountId || 'me')}/messages`
-    : commentId
-    ? `https://${host}/v21.0/${encodeURIComponent(commentId)}/replies`
-    : `https://${host}/v21.0/${encodeURIComponent(igAccountId || 'me')}/messages`;
+    : `https://${host}/v21.0/${encodeURIComponent(commentId)}/replies`;
+
+  const messageObj = Array.isArray(buttons) && buttons.length
+    ? {
+        attachment: {
+          type: 'template',
+          payload: {
+            template_type: 'button',
+            text,
+            buttons
+          }
+        }
+      }
+    : { text };
+
   const payload = isPrivateReply
-    ? { recipient: { comment_id: commentId }, message: { text } }
+    ? { recipient: { comment_id: commentId }, message: messageObj }
     : commentId
     ? { message: text }
-    : { recipient: { id: recipientId }, message: { text } };
+    : { recipient: { id: recipientId }, message: messageObj };
+
   const resp = await fetch(endpoint, {
     method: 'POST',
     headers: {
@@ -273,13 +286,25 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
       }).catch(() => {});
     }
     if (commentId || senderId) {
+      const profileUrl = db.settings.igUsername
+        ? `https://www.instagram.com/${db.settings.igUsername}/`
+        : 'https://www.instagram.com/';
+      const dmButtons = needsFollowGate
+        ? [
+            { type: 'web_url', url: profileUrl, title: 'Visit Profile' },
+            { type: 'postback', title: 'I Followed — Send Link', payload: `CHECK_FOLLOW_${rule.id}` }
+          ]
+        : [
+            { type: 'web_url', url: rule.ctaUrl, title: (rule.ctaLabel || 'Open Link').slice(0, 20) }
+          ];
       await sendInstagramGraphReply({
         accessToken: db.settings.igAccessToken,
         commentId,
         recipientId: senderId,
         igAccountId: db.settings.igBusinessAccountId,
         isPrivateReply: Boolean(commentId),
-        text: needsFollowGate ? dmText : `${dmText}\n\n${rule.ctaLabel}: ${rule.ctaUrl}`
+        text: dmText,
+        buttons: dmButtons
       }).catch(() => {});
     }
   }
@@ -321,6 +346,55 @@ const server = http.createServer(async (req, res) => {
       const db = loadDb();
       const results = [];
       for (const entry of payload.entry || []) {
+        // Handle "I Followed — Send Link" button taps (messaging_postbacks)
+        for (const msgEvent of entry.messaging || []) {
+          const postbackPayload = msgEvent.postback?.payload || '';
+          const senderId = msgEvent.sender?.id;
+          if (postbackPayload.startsWith('CHECK_FOLLOW_') && senderId) {
+            const ruleId = postbackPayload.replace('CHECK_FOLLOW_', '');
+            const rule = db.rules.find((r) => r.id === ruleId) || db.rules[0];
+            if (rule && db.settings.igAccessToken) {
+              // Check follower status if Meta grants is_user_follow_business, otherwise deliver link
+              let isFollowing = true;
+              try {
+                const host = String(db.settings.igAccessToken).startsWith('IG') ? 'graph.instagram.com' : 'graph.facebook.com';
+                const uResp = await fetch(`https://${host}/v21.0/${encodeURIComponent(senderId)}?fields=is_user_follow_business,username&access_token=${encodeURIComponent(db.settings.igAccessToken)}`);
+                const uData = await uResp.json();
+                if (typeof uData.is_user_follow_business === 'boolean') {
+                  isFollowing = uData.is_user_follow_business;
+                }
+              } catch {}
+
+              if (isFollowing) {
+                rule.followsGainedCount = (rule.followsGainedCount || 0) + 1;
+                saveDb(db);
+                await sendInstagramGraphReply({
+                  accessToken: db.settings.igAccessToken,
+                  recipientId: senderId,
+                  igAccountId: db.settings.igBusinessAccountId,
+                  text: renderTemplate(rule.dmMessage, 'there'),
+                  buttons: [{ type: 'web_url', url: rule.ctaUrl, title: (rule.ctaLabel || 'Open Link').slice(0, 20) }]
+                }).catch(() => {});
+              } else {
+                const profileUrl = db.settings.igUsername
+                  ? `https://www.instagram.com/${db.settings.igUsername}/`
+                  : 'https://www.instagram.com/';
+                await sendInstagramGraphReply({
+                  accessToken: db.settings.igAccessToken,
+                  recipientId: senderId,
+                  igAccountId: db.settings.igBusinessAccountId,
+                  text: 'Looks like you haven’t followed yet! Tap Visit Profile, hit Follow, then tap below:',
+                  buttons: [
+                    { type: 'web_url', url: profileUrl, title: 'Visit Profile' },
+                    { type: 'postback', title: 'I Followed — Send Link', payload: `CHECK_FOLLOW_${rule.id}` }
+                  ]
+                }).catch(() => {});
+              }
+              results.push({ postback: postbackPayload, isFollowing });
+            }
+          }
+        }
+
         for (const change of entry.changes || []) {
           if (change.field === 'comments' && change.value) {
             const val = change.value;
