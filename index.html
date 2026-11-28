@@ -116,6 +116,39 @@
     code {
       background: #0f1320; padding: 2px 6px; border-radius: 5px; font-size: 12px; color: #c4b5fd;
     }
+    /* Animated Video Player Styles */
+    .video-frame {
+      background: radial-gradient(circle at top right, #1b1638, #090b12 70%);
+      border: 1px solid #2e3654; border-radius: 16px; padding: 18px;
+      min-height: 360px; position: relative; overflow: hidden;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .anim-slide { animation: slideUpFade 0.55s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .anim-pop { animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.35s both; }
+    .anim-pop-2 { animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.9s both; }
+    .anim-pulse { animation: pulseGlow 1.6s infinite; }
+    .mini-ui {
+      background: #131724; border: 1px solid #2a324d; border-radius: 12px; padding: 14px;
+    }
+    .mini-bar { display: flex; gap: 6px; margin-bottom: 10px; }
+    .mini-dot { width: 9px; height: 9px; border-radius: 50%; background: #374151; }
+    .cursor-tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--accent); color: #fff; font-size: 11px; font-weight: 700;
+      padding: 4px 10px; border-radius: 999px; box-shadow: 0 6px 20px rgba(124,92,255,0.5);
+    }
+    @keyframes slideUpFade {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.88); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(124, 92, 255, 0.5); }
+      50% { box-shadow: 0 0 0 10px rgba(124, 92, 255, 0); }
+    }
   </style>
 </head>
 <body>
@@ -272,7 +305,7 @@
           <div style="height:6px;background:#0f1320;border-radius:999px;overflow:hidden;margin:10px 0 14px">
             <div id="demoProgress" style="height:100%;width:25%;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width 0.4s ease"></div>
           </div>
-          <div class="phone" id="demoStage" style="min-height:330px;justify-content:center"></div>
+          <div class="video-frame" id="demoStage"></div>
           <div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap">
             <button class="btn-secondary" onclick="goDemoScene(0)">1. Reel Post</button>
             <button class="btn-secondary" onclick="goDemoScene(1)">2. Comment Trigger</button>
@@ -535,22 +568,58 @@
 
     const DEMO_SCENES = [
       {
-        caption: 'Scene 1/4: Creator posts an Instagram Reel: "Comment LINK for my free guide!"',
-        html: `<div class="bubble bot"><b>@your_brand (Reel):</b><br/>"Want my free 2026 Growth Checklist? Comment <code>LINK</code> below and I'll DM it to you! 🚀"</div>`
+        caption: 'Scene 1/4: Inside Flow — You create a rule with keyword "LINK" and turn on Follow-Gate.',
+        html: `
+          <div class="mini-ui anim-slide">
+            <div class="mini-bar"><span class="mini-dot" style="background:#ef4444"></span><span class="mini-dot" style="background:#f59e0b"></span><span class="mini-dot" style="background:#22c55e"></span><span class="muted" style="margin-left:6px;font-size:11px">flow.hancreative.in — + New Automation</span></div>
+            <div style="font-size:13px;margin-bottom:8px"><b>1. Trigger Keyword:</b> <span class="kw anim-pop">LINK</span> <span class="kw anim-pop">GUIDE</span></div>
+            <div style="font-size:13px;margin-bottom:10px"><b>2. Follow-Gate:</b> <span class="badge live anim-pop-2">ENABLED ✓ (Must follow first)</span></div>
+            <div style="font-size:13px"><b>3. Reward Link:</b> <code>https://hancreative.in/free-guide</code></div>
+          </div>
+          <div class="anim-pop-2" style="text-align:right;margin-top:12px">
+            <span class="cursor-tag anim-pulse">👆 Rule Saved &amp; Live 24/7</span>
+          </div>`
       },
       {
-        caption: 'Scene 2/4: A viewer comments "LINK" — Flow auto-replies publicly in under 2 seconds.',
-        html: `<div class="bubble user"><b>@rohan_99 commented:</b><br/>Send LINK please! 🔥</div>
-               <div class="bubble bot"><b>Flow Public Reply:</b><br/>Sent you the link in DM! Check your message requests 📩</div>`
+        caption: 'Scene 2/4: On Instagram — Someone comments "LINK" and Flow matches it in 1.2 seconds.',
+        html: `
+          <div class="mini-ui anim-slide">
+            <div class="mini-bar"><span class="muted" style="font-size:11px">Instagram Reel + Flow Engine</span></div>
+            <div class="bubble user anim-pop" style="margin-bottom:10px"><b>@rohan_99 commented:</b><br/>"Send LINK please! 🔥"</div>
+            <div class="bubble bot anim-pop-2"><b>⚡ Flow Auto-Replied Publicly (1.2s):</b><br/>"Sent you the link in DM! Check your inbox 📩"</div>
+          </div>
+          <div class="anim-pop-2" style="text-align:center;margin-top:10px">
+            <span class="badge live">Keyword "LINK" Matched Automatically</span>
+          </div>`
       },
       {
-        caption: 'Scene 3/4: Follow-Gate checks if @rohan_99 follows you. They don’t yet — Flow asks them to follow!',
-        html: `<div class="bubble bot"><b>Flow Instagram DM:</b><br/>Hey @rohan_99! 👋 Thanks for commenting! Please follow our page first so I can unlock the link for you.<br/><span class="cta-pill">I Followed — Send Link</span></div>`
+        caption: 'Scene 3/4: Follow-Gate — Flow checks if they follow you and asks them to follow first.',
+        html: `
+          <div class="mini-ui anim-slide">
+            <div class="mini-bar"><span class="muted" style="font-size:11px">Flow Follow-Gate Check</span></div>
+            <div class="muted anim-pop" style="margin-bottom:8px">Checking @rohan_99 follower status... <span class="badge">Not Following Yet</span></div>
+            <div class="bubble bot anim-pop-2">
+              <b>Flow DM Sent:</b><br/>
+              "Hey @rohan_99! 👋 Please follow our page first so I can unlock the link for you."
+              <div><span class="cta-pill anim-pulse">👆 I Followed — Send Link</span></div>
+            </div>
+          </div>`
       },
       {
-        caption: 'Scene 4/4: @rohan_99 follows your account & taps "I Followed" — Flow delivers the link!',
-        html: `<div class="bubble user"><b>@rohan_99 tapped:</b><br/>I Followed — Send Link ✓</div>
-               <div class="bubble bot"><b>Flow Instagram DM:</b><br/>Awesome, thanks for following @rohan_99! 🎉 Here is your free guide:<br/><span class="cta-pill">Open Free Guide ↗</span></div>`
+        caption: 'Scene 4/4: Conversion! User follows you, Flow sends the link & updates your Dashboard.',
+        html: `
+          <div class="mini-ui anim-slide">
+            <div class="mini-bar"><span class="muted" style="font-size:11px">Flow Dashboard — Live Results</span></div>
+            <div class="bubble bot anim-pop" style="margin-bottom:10px">
+              <b>Flow DM Delivered:</b><br/>
+              "Thanks for following @rohan_99! 🎉 Here is your link:"
+              <div><span class="cta-pill">Open Free Guide ↗</span></div>
+            </div>
+            <div class="row anim-pop-2" style="background:#0f1320;padding:10px;border-radius:10px">
+              <span><b>+1 New Follower</b> 🎉</span>
+              <span class="badge live">+1 Lead Captured</span>
+            </div>
+          </div>`
       }
     ];
     let demoIdx = 0;
@@ -605,7 +674,9 @@
 
       const badge = document.getElementById('modeBadge');
       if (state.settings.mode === 'live') {
-        badge.textContent = 'Live Meta Mode';
+        badge.textContent = state.settings.igUsername
+          ? 'Live IG: @' + state.settings.igUsername
+          : 'Live Meta Mode';
         badge.classList.add('live');
       } else {
         badge.textContent = 'Simulation Mode';

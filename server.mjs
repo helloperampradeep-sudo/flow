@@ -485,14 +485,35 @@ const server = http.createServer(async (req, res) => {
       }
       const db = loadDb();
       const user = getSessionUser(req, db);
+      let igUsername = '';
+      let igAccountId = '';
+      let activeToken = tokenData.access_token;
+
+      // Look up linked Facebook Page & Instagram Business Account
+      try {
+        const pagesResp = await fetch(
+          `https://graph.facebook.com/v21.0/me/accounts?fields=name,access_token,instagram_business_account{id,username}&access_token=${encodeURIComponent(tokenData.access_token)}`
+        );
+        const pagesData = await pagesResp.json();
+        const linkedPage = (pagesData.data || []).find((p) => p.instagram_business_account);
+        if (linkedPage) {
+          igAccountId = linkedPage.instagram_business_account.id;
+          igUsername = linkedPage.instagram_business_account.username || '';
+          if (linkedPage.access_token) activeToken = linkedPage.access_token;
+        }
+      } catch {}
+
       if (user) {
         user.igConnected = true;
-        user.igAccessToken = tokenData.access_token;
+        user.igUsername = igUsername;
+        user.igAccessToken = activeToken;
       }
-      db.settings.igAccessToken = tokenData.access_token;
+      db.settings.igAccessToken = activeToken;
+      db.settings.igBusinessAccountId = igAccountId;
+      db.settings.igUsername = igUsername;
       db.settings.mode = 'live';
       saveDb(db);
-      res.writeHead(302, { Location: '/?ig_connected=1' });
+      res.writeHead(302, { Location: igUsername ? `/?ig_connected=${encodeURIComponent(igUsername)}` : '/?ig_connected=1' });
       return res.end();
     } catch {
       res.writeHead(302, { Location: '/?ig_error=exchange_failed' });
