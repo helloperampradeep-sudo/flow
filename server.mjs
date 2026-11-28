@@ -432,10 +432,16 @@ const server = http.createServer(async (req, res) => {
     return res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Data Deletion — Flow</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6;color:#111}</style></head><body><h1>User Data Deletion Instructions</h1><p>You can disconnect your Instagram account and delete your Flow automation rules and logs at any time from the dashboard, or by revoking app access in your Instagram/Facebook Settings &rarr; Apps and Websites.</p></body></html>`);
   }
 
-  // Static files
+  // Static files (supports both public/index.html and root index.html)
   const safePath = pathname === '/' ? '/index.html' : pathname;
-  const filePath = path.join(PUBLIC_DIR, safePath);
-  if (filePath.startsWith(PUBLIC_DIR) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+  let filePath = path.join(PUBLIC_DIR, safePath);
+  if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+    const rootFallback = path.join(__dirname, safePath);
+    if (rootFallback.startsWith(__dirname) && fs.existsSync(rootFallback) && fs.statSync(rootFallback).isFile()) {
+      filePath = rootFallback;
+    }
+  }
+  if ((filePath.startsWith(PUBLIC_DIR) || filePath.startsWith(__dirname)) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
     const ext = path.extname(filePath);
     const mime =
       ext === '.html'
