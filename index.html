@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Flow — Instagram Comment-to-DM Automation</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234f46e5'/%3E%3Cstop offset='1' stop-color='%23ec4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M20 20h24v7H28v5h13v7H28v11h-8V20z' fill='%23fff'/%3E%3C/svg%3E" />
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <style>
     :root {
@@ -215,7 +216,17 @@
     <aside class="sidebar">
       <div>
         <div class="brand">
-          <div class="logo">F</div>
+          <svg width="34" height="34" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="flowGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#4f46e5"/>
+                <stop offset="1" stop-color="#ec4899"/>
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="16" fill="url(#flowGrad)"/>
+            <path d="M21 19H44V26.5H29V31.5H41V38.5H29V47H21V19Z" fill="white"/>
+            <circle cx="45" cy="43" r="5" fill="#34d399"/>
+          </svg>
           <span>Flow</span>
         </div>
         <nav class="nav-list">
@@ -251,14 +262,29 @@
         <section id="tab-dashboard">
           <div class="card" style="margin-bottom:22px;background:linear-gradient(135deg,#eef2ff 0%,#fdf2f8 100%);border-color:#c7d2fe">
             <div class="row">
-              <div>
-                <h2 style="font-size:20px;margin-bottom:4px">Welcome to Flow</h2>
-                <p class="muted" style="margin:0">Connect your Instagram once and turn every comment into automatic DMs &amp; followers.</p>
+              <div style="max-width:560px">
+                <span class="pill live" style="margin-bottom:8px">⚡ Official Meta-Ready Automation</span>
+                <h2 style="font-size:22px;margin-bottom:6px">Turn Instagram Comments into Instant DMs &amp; Followers</h2>
+                <p class="muted" style="margin:0 0 14px">Connect your Instagram once. Automatically reply to Reel comments, verify followers with Follow-Gate, and send your link 24/7.</p>
+                <div style="display:flex;gap:10px;flex-wrap:wrap">
+                  <a href="/api/auth/instagram" id="heroConnectBtn" class="btn">📸 Connect with Instagram</a>
+                  <button class="btn-ghost" onclick="showTab('builder')">+ Create Automation</button>
+                </div>
               </div>
-              <div style="display:flex;gap:10px;flex-wrap:wrap">
-                <a href="/api/auth/instagram" id="heroConnectBtn" class="btn">📸 Connect with Instagram</a>
-                <button class="btn-ghost" onclick="showTab('builder')">+ Create Automation</button>
-              </div>
+              <svg width="240" height="130" viewBox="0 0 240 130" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
+                <rect x="4" y="10" width="70" height="110" rx="12" fill="#ffffff" stroke="#c7d2fe" stroke-width="2"/>
+                <rect x="14" y="22" width="50" height="52" rx="8" fill="#eef2ff"/>
+                <circle cx="39" cy="48" r="10" fill="#4f46e5"/>
+                <polygon points="36,43 45,48 36,53" fill="#fff"/>
+                <rect x="14" y="82" width="50" height="8" rx="4" fill="#e2e8f0"/>
+                <rect x="14" y="96" width="34" height="8" rx="4" fill="#c7d2fe"/>
+                <path d="M82 65H106" stroke="#4f46e5" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 4"/>
+                <rect x="112" y="26" width="122" height="78" rx="14" fill="#0f172a"/>
+                <rect x="122" y="38" width="76" height="18" rx="9" fill="#4f46e5"/>
+                <text x="130" y="50" fill="#fff" font-size="9" font-family="sans-serif" font-weight="700">Comment: LINK</text>
+                <rect x="122" y="64" width="102" height="28" rx="8" fill="#1e293b" stroke="#334155"/>
+                <text x="130" y="81" fill="#34d399" font-size="9" font-family="sans-serif" font-weight="700">✓ DM &amp; Link Sent!</text>
+              </svg>
             </div>
           </div>
 
@@ -474,16 +500,21 @@
         <section id="tab-admin" class="hidden">
           <div class="grid-4">
             <div class="card"><div class="stat-label">Total Users</div><div class="stat-val" id="admTotalUsers">0</div></div>
+            <div class="card"><div class="stat-label">Total Logins</div><div class="stat-val" id="admTotalLogins">0</div></div>
             <div class="card"><div class="stat-label">Paid Subscribers</div><div class="stat-val" id="admPaidUsers">0</div></div>
             <div class="card"><div class="stat-label">Monthly Revenue</div><div class="stat-val" id="admRevenue">₹0</div></div>
-            <div class="card"><div class="stat-label">Free Users</div><div class="stat-val" id="admFreeUsers">0</div></div>
+            <div class="card"><div class="stat-label">Payments Collected</div><div class="stat-val" id="admCollected">₹0</div></div>
           </div>
-          <div class="card">
+          <div class="card" style="margin-bottom:20px">
             <div class="row" style="margin-bottom:12px">
-              <h2 style="margin:0">Subscribers &amp; Leads (Email + WhatsApp)</h2>
+              <h2 style="margin:0">All Users, Login Data &amp; Leads (Email + WhatsApp)</h2>
               <button class="btn-ghost" onclick="exportLeadsCsv()">⬇ Export Leads CSV</button>
             </div>
             <div id="adminUsersTable"></div>
+          </div>
+          <div class="card">
+            <h2 style="margin-bottom:12px">Payment Tracking History</h2>
+            <div id="adminPaymentsTable"></div>
           </div>
         </section>
       </main>
@@ -890,15 +921,19 @@
       if (!res.ok) return;
       const data = await res.json();
       adminUsersCache = data.users || [];
+      const payments = data.payments || [];
       document.getElementById('admTotalUsers').textContent = data.metrics.totalUsers;
+      document.getElementById('admTotalLogins').textContent = data.metrics.totalLogins || 0;
       document.getElementById('admPaidUsers').textContent = data.metrics.paidUsers;
       document.getElementById('admRevenue').textContent = '₹' + data.metrics.monthlyRevenueInr.toLocaleString('en-IN');
-      document.getElementById('admFreeUsers').textContent = data.metrics.freeUsers;
+      document.getElementById('admCollected').textContent = '₹' + (data.metrics.totalCollectedInr || 0).toLocaleString('en-IN');
       document.getElementById('adminUsersTable').innerHTML = adminUsersCache.map((u) => `
         <div class="list-item row">
           <div>
             <strong>${escapeHtml(u.name)}</strong> <span class="pill">${escapeHtml(u.role)}</span>
-            <div class="muted">📧 ${escapeHtml(u.email)} ${u.phone ? '• 📱 ' + escapeHtml(u.phone) : ''} • ${escapeHtml(u.plan)} (₹${u.priceInr}/mo)</div>
+            ${u.igConnected ? `<span class="pill live">IG: @${escapeHtml(u.igUsername || 'connected')}</span>` : ''}
+            <div class="muted">📧 ${escapeHtml(u.email)} ${u.phone ? '• 📱 ' + escapeHtml(u.phone) : ''} • Plan: <b>${escapeHtml(u.plan)}</b> (₹${u.priceInr}/mo)</div>
+            <div class="muted" style="font-size:11px">Logins: ${u.loginCount || 0} • Last login: ${u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'N/A'}</div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="btn-ghost" onclick="setUserPlan('${u.id}','free')">Free (₹0)</button>
@@ -908,6 +943,10 @@
           </div>
         </div>
       `).join('');
+      const payEl = document.getElementById('adminPaymentsTable');
+      payEl.innerHTML = payments.length
+        ? payments.map((p) => `<div class="list-item row"><div><b>${escapeHtml(p.email)}</b> • ${escapeHtml(p.plan.toUpperCase())}<div class="muted">Payment ID: <code>${escapeHtml(p.id)}</code> • ${new Date(p.createdAt).toLocaleString()}</div></div><span class="pill live">₹${p.amountInr}</span></div>`).join('')
+        : '<div class="muted">No Razorpay payments collected yet.</div>';
     }
 
     function exportLeadsCsv() {

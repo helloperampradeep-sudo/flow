@@ -136,6 +136,9 @@ function sanitizeUser(u) {
     plan: u.plan,
     priceInr: u.priceInr ?? PLAN_PRICES[u.plan] ?? 0,
     igConnected: Boolean(u.igConnected),
+    igUsername: u.igUsername || '',
+    loginCount: u.loginCount || 0,
+    lastLoginAt: u.lastLoginAt || u.createdAt || '',
     createdAt: u.createdAt
   };
 }
@@ -486,6 +489,8 @@ const server = http.createServer(async (req, res) => {
         plan: email === ADMIN_EMAIL ? 'owner_free' : 'free',
         priceInr: 0,
         igConnected: false,
+        loginCount: 1,
+        lastLoginAt: new Date().toISOString(),
         createdAt: new Date().toISOString()
       };
       db.users.push(newUser);
@@ -506,6 +511,9 @@ const server = http.createServer(async (req, res) => {
       const db = loadDb();
       const user = db.users.find((u) => u.email === email && u.passwordHash === hashPassword(password));
       if (!user) return sendJson(res, 401, { error: 'Invalid email or password.' });
+      user.loginCount = (user.loginCount || 0) + 1;
+      user.lastLoginAt = new Date().toISOString();
+      saveDb(db);
       const token = signToken({ id: user.id, role: user.role });
       res.setHeader('Set-Cookie', `flow_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax`);
       return sendJson(res, 200, { user: sanitizeUser(user) });
@@ -595,16 +603,22 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 403, { error: 'Admin access required.' });
     }
     const users = db.users.map(sanitizeUser);
+    const payments = db.payments || [];
     const totalRevenueInr = users.reduce((sum, u) => sum + (u.priceInr || 0), 0);
+    const totalCollectedInr = payments.reduce((sum, p) => sum + (p.amountInr || 0), 0);
+    const totalLogins = users.reduce((sum, u) => sum + (u.loginCount || 0), 0);
     const paidUsers = users.filter((u) => (u.priceInr || 0) > 0).length;
     return sendJson(res, 200, {
       metrics: {
         totalUsers: users.length,
         paidUsers,
         freeUsers: users.length - paidUsers,
-        monthlyRevenueInr: totalRevenueInr
+        monthlyRevenueInr: totalRevenueInr,
+        totalCollectedInr,
+        totalLogins
       },
-      users
+      users,
+      payments
     });
   }
 
