@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
+const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT || 3456);
@@ -18,8 +19,10 @@ const IG_LOGIN_URL = process.env.IG_LOGIN_URL || '';
 const APP_BASE_URL = process.env.APP_BASE_URL || 'https://flow.hancreative.in';
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
+const DATABASE_URL = process.env.DATABASE_URL || '';
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
 function hashPassword(pw) {
   return crypto.createHash('sha256').update(String(pw)).digest('hex');
@@ -82,20 +85,80 @@ const DEFAULT_DB = {
   payments: []
 };
 
+let pgPool = null;
+let dbCache = null;
+
+async function initDb() {
+  if (DATABASE_URL) {
+    try {
+      const { default: pg } = await import('pg');
+      pgPool = new pg.Pool({
+        connectionString: DATABASE_URL,
+        ssl: DATABASE_URL.includes('localhost') ? false : { rejectUnauthorized: false }
+      });
+      await pgPool.query(
+        'CREATE TABLE IF NOT EXISTS flow_store (id TEXT PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW())'
+      );
+      const res = await pgPool.query("SELECT data FROM flow_store WHERE id = 'main'");
+      if (res.rows.length && res.rows[0].data) {
+        dbCache = res.rows[0].data;
+        if (!Array.isArray(dbCache.users) || !dbCache.users.length) {
+          dbCache.users = structuredClone(DEFAULT_DB.users);
+        }
+        console.log('Database: PostgreSQL connected & loaded.');
+        return;
+      }
+      // Seed PostgreSQL from local db.json or DEFAULT_DB
+      const initial = fs.existsSync(DB_PATH)
+        ? JSON.parse(fs.readFileSync(DB_PATH, 'utf8'))
+        : structuredClone(DEFAULT_DB);
+      dbCache = initial;
+      await pgPool.query(
+        "INSERT INTO flow_store (id, data) VALUES ('main', $1::jsonb) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()",
+        [JSON.stringify(dbCache)]
+      );
+      console.log('Database: PostgreSQL initialized.');
+      return;
+    } catch (err) {
+      console.error('PostgreSQL init error, falling back to local JSON:', err.message);
+      pgPool = null;
+    }
+  }
+  console.log('Database: Local JSON mode (set DATABASE_URL for permanent PostgreSQL).');
+}
+
 function loadDb() {
+  if (dbCache) return dbCache;
   if (!fs.existsSync(DB_PATH)) {
     fs.writeFileSync(DB_PATH, JSON.stringify(DEFAULT_DB, null, 2));
-    return structuredClone(DEFAULT_DB);
+    dbCache = structuredClone(DEFAULT_DB);
+    return dbCache;
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
     if (!Array.isArray(parsed.users) || !parsed.users.length) {
       parsed.users = structuredClone(DEFAULT_DB.users);
-      saveDb(parsed);
     }
-    return parsed;
+    dbCache = parsed;
+    return dbCache;
   } catch {
-    return structuredClone(DEFAULT_DB);
+    dbCache = structuredClone(DEFAULT_DB);
+    return dbCache;
+  }
+}
+
+function saveDb(db) {
+  dbCache = db;
+  try {
+    fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
+  } catch {}
+  if (pgPool) {
+    pgPool
+      .query(
+        "INSERT INTO flow_store (id, data) VALUES ('main', $1::jsonb) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()",
+        [JSON.stringify(db)]
+      )
+      .catch((err) => console.error('PostgreSQL save error:', err.message));
   }
 }
 
@@ -143,9 +206,7 @@ function sanitizeUser(u) {
   };
 }
 
-function saveDb(db) {
-  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
-}
+// saveDb handled above
 
 function sendJson(res, status, data) {
   res.writeHead(status, {
@@ -160,7 +221,7 @@ function readBody(req) {
     let body = '';
     req.on('data', (chunk) => {
       body += chunk;
-      if (body.length > 1e6) req.destroy();
+      if (body.length > 8e6) req.destroy();
     });
     req.on('end', () => {
       if (!body) return resolve({});
@@ -174,12 +235,14 @@ function readBody(req) {
   });
 }
 
-function matchRule(rules, commentText, mediaId) {
+function matchRule(rules, commentText, mediaId, triggerType = 'comment') {
   const normalized = String(commentText || '').trim().toLowerCase();
   if (!normalized) return null;
   for (const rule of rules) {
     if (!rule.active) continue;
-    if (rule.postId && rule.postId !== 'ALL' && mediaId && rule.postId !== String(mediaId)) {
+    const rType = rule.triggerType || 'comment';
+    if (rType !== triggerType) continue;
+    if (rType === 'comment' && rule.postId && rule.postId !== 'ALL' && mediaId && rule.postId !== String(mediaId)) {
       continue;
     }
     const keywords = (rule.keywords || []).map((k) => k.trim().toLowerCase()).filter(Boolean);
@@ -239,14 +302,14 @@ async function sendInstagramGraphReply({ accessToken, commentId, recipientId, ig
 
 const processedCommentIds = new Set();
 
-async function processAutomation(db, { username, commentText, isFollower, ruleId, commentId, senderId, mediaId, targetUserId, targetAccount }) {
+async function processAutomation(db, { username, commentText, isFollower, ruleId, commentId, senderId, mediaId, targetUserId, targetAccount, triggerType = 'comment' }) {
   const cleanUser = username.startsWith('@') ? username : `@${username}`;
   const scopedRules = targetUserId
     ? db.rules.filter((r) => !r.userId || r.userId === targetUserId)
     : db.rules;
   const rule = ruleId
     ? scopedRules.find((r) => r.id === ruleId)
-    : matchRule(scopedRules, commentText, mediaId);
+    : matchRule(scopedRules, commentText, mediaId, triggerType);
 
   if (!rule) {
     return { matched: false, message: 'No active automation rule matched this comment.' };
@@ -316,13 +379,14 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
       const profileUrl = activeIgUser
         ? `https://www.instagram.com/${activeIgUser}/`
         : 'https://www.instagram.com/';
+      const trackedUrl = `${APP_BASE_URL}/r/${rule.id}`;
       const dmButtons = needsFollowGate
         ? [
             { type: 'web_url', url: profileUrl, title: 'Visit Profile' },
             { type: 'postback', title: 'I Followed — Send Link', payload: `CHECK_FOLLOW_${rule.id}` }
           ]
         : [
-            { type: 'web_url', url: rule.ctaUrl, title: (rule.ctaLabel || 'Open Link').slice(0, 20) }
+            { type: 'web_url', url: trackedUrl, title: (rule.ctaLabel || 'Open Link').slice(0, 20) }
           ];
       await sendInstagramGraphReply({
         accessToken: activeToken,
@@ -400,12 +464,13 @@ const server = http.createServer(async (req, res) => {
               if (isFollowing) {
                 rule.followsGainedCount = (rule.followsGainedCount || 0) + 1;
                 saveDb(db);
+                const trackedUrl = `${APP_BASE_URL}/r/${rule.id}`;
                 await sendInstagramGraphReply({
                   accessToken: activeAccount.igAccessToken,
                   recipientId: senderId,
                   igAccountId: activeAccount.igBusinessAccountId,
                   text: renderTemplate(rule.dmMessage, 'there'),
-                  buttons: [{ type: 'web_url', url: rule.ctaUrl, title: (rule.ctaLabel || 'Open Link').slice(0, 20) }]
+                  buttons: [{ type: 'web_url', url: trackedUrl, title: (rule.ctaLabel || 'Open Link').slice(0, 20) }]
                 }).catch(() => {});
               } else {
                 const profileUrl = activeAccount.igUsername
@@ -424,6 +489,19 @@ const server = http.createServer(async (req, res) => {
               }
               results.push({ postback: postbackPayload, isFollowing });
             }
+          } else if (msgEvent.message?.text && !msgEvent.message?.is_echo && senderId) {
+            // Inbound DM or Instagram Story Reply trigger
+            const isStory = Boolean(msgEvent.message?.reply_to?.story);
+            const out = await processAutomation(db, {
+              username: 'dm_user',
+              commentText: msgEvent.message.text,
+              isFollower: true,
+              senderId,
+              targetUserId: matchedOwner?.id,
+              targetAccount: activeAccount,
+              triggerType: isStory ? 'story' : 'dm'
+            });
+            results.push(out);
           }
         }
 
@@ -644,6 +722,56 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Tracked Link Redirect (/r/:ruleId) for CTR analytics
+  if (pathname.startsWith('/r/') && req.method === 'GET') {
+    const ruleId = pathname.slice(3).trim();
+    const db = loadDb();
+    const rule = db.rules.find((r) => r.id === ruleId);
+    if (!rule || !rule.ctaUrl) {
+      res.writeHead(302, { Location: '/' });
+      return res.end();
+    }
+    rule.clicksCount = (rule.clicksCount || 0) + 1;
+    saveDb(db);
+    res.writeHead(302, { Location: rule.ctaUrl });
+    return res.end();
+  }
+
+  // Built-in PDF / Lead Magnet Upload & Hosting
+  if (pathname === '/api/upload' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const rawName = String(body.filename || 'lead-magnet.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+      const safeName = `${Date.now()}_${rawName}`;
+      const b64 = String(body.dataBase64 || '').split(',').pop();
+      if (!b64) return sendJson(res, 400, { error: 'No file data provided.' });
+      const buf = Buffer.from(b64, 'base64');
+      if (buf.length > 5 * 1024 * 1024) {
+        return sendJson(res, 400, { error: 'File must be under 5 MB.' });
+      }
+      fs.writeFileSync(path.join(UPLOADS_DIR, safeName), buf);
+      return sendJson(res, 201, {
+        url: `${APP_BASE_URL}/files/${encodeURIComponent(safeName)}`,
+        filename: rawName
+      });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname.startsWith('/files/') && req.method === 'GET') {
+    const fname = decodeURIComponent(pathname.slice(7));
+    const fpath = path.join(UPLOADS_DIR, path.basename(fname));
+    if (fs.existsSync(fpath) && fs.statSync(fpath).isFile()) {
+      const ext = path.extname(fpath).toLowerCase();
+      const mime = ext === '.pdf' ? 'application/pdf' : 'application/octet-stream';
+      res.writeHead(200, { 'Content-Type': mime });
+      return fs.createReadStream(fpath).pipe(res);
+    }
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    return res.end('File not found');
+  }
+
   // Razorpay Billing Endpoints (Zero monthly fee)
   if (pathname === '/api/billing/create-order' && req.method === 'POST') {
     try {
@@ -789,9 +917,10 @@ const server = http.createServer(async (req, res) => {
         acc.totalTriggers += r.triggersCount || 0;
         acc.totalDms += r.dmsSentCount || 0;
         acc.totalFollows += r.followsGainedCount || 0;
+        acc.totalClicks += r.clicksCount || 0;
         return acc;
       },
-      { totalTriggers: 0, totalDms: 0, totalFollows: 0 }
+      { totalTriggers: 0, totalDms: 0, totalFollows: 0, totalClicks: 0 }
     );
     const activeToken = user?.igAccessToken || db.settings.igAccessToken;
     const activeIgUser = user?.igUsername || db.settings.igUsername;
@@ -818,6 +947,7 @@ const server = http.createServer(async (req, res) => {
       const newRule = {
         id: `rule_${crypto.randomUUID().slice(0, 8)}`,
         userId: user?.id || null,
+        triggerType: ['comment', 'dm', 'story'].includes(body.triggerType) ? body.triggerType : 'comment',
         name: String(body.name || 'Untitled Automation').trim(),
         postId: String(body.postId || 'ALL'),
         postTitle: String(body.postTitle || 'Any Reel / Post').trim(),
@@ -936,6 +1066,11 @@ const server = http.createServer(async (req, res) => {
     return res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Data Deletion — Flow</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6;color:#111}</style></head><body><h1>User Data Deletion Instructions</h1><p>You can disconnect your Instagram account and delete your Flow automation rules and logs at any time from the dashboard, or by revoking app access in your Instagram/Facebook Settings &rarr; Apps and Websites.</p></body></html>`);
   }
 
+  if (pathname === '/terms' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Terms & Refund Policy — Flow</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6;color:#111}</style></head><body><h1>Terms of Service &amp; Refund Policy — Flow</h1><p>Flow (flow.hancreative.in) provides Instagram comment-to-DM automation using official Meta Graph APIs. Users are responsible for complying with Instagram and Meta platform policies.</p><h2>Subscriptions &amp; Refunds</h2><p>Paid plans (Creator Pro ₹499/mo, Agency ₹1,999/mo) can be cancelled anytime. If you experience a technical issue connecting your Instagram Professional account within 7 days of purchase, contact support for a full refund.</p><p><a href="/privacy">Privacy Policy</a> &bull; <a href="/data-deletion">Data Deletion</a></p></body></html>`);
+  }
+
   // Static files (supports both public/index.html and root index.html)
   const safePath = pathname === '/' ? '/index.html' : pathname;
   let filePath = path.join(PUBLIC_DIR, safePath);
@@ -963,6 +1098,8 @@ const server = http.createServer(async (req, res) => {
   res.end('Not found');
 });
 
-server.listen(PORT, () => {
-  console.log(`CommentFlow running at http://localhost:${PORT}`);
+initDb().finally(() => {
+  server.listen(PORT, () => {
+    console.log(`Flow running at http://localhost:${PORT}`);
+  });
 });

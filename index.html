@@ -242,6 +242,10 @@
       <div style="padding:10px;border-top:1px solid var(--border)">
         <div class="muted" style="font-size:12px;margin-bottom:6px">Instagram Status</div>
         <span id="modeBadge" class="pill">Ready to Connect</span>
+        <div class="muted" style="font-size:11px;margin-top:10px">
+          <a href="/privacy" target="_blank" style="color:var(--muted);text-decoration:none">Privacy</a> •
+          <a href="/terms" target="_blank" style="color:var(--muted);text-decoration:none">Terms</a>
+        </div>
       </div>
     </aside>
 
@@ -279,27 +283,27 @@
                 <rect x="14" y="82" width="50" height="8" rx="4" fill="#e2e8f0"/>
                 <rect x="14" y="96" width="34" height="8" rx="4" fill="#c7d2fe"/>
                 <path d="M82 65H106" stroke="#4f46e5" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 4"/>
-                <rect x="112" y="26" width="122" height="78" rx="14" fill="#0f172a"/>
-                <rect x="122" y="38" width="76" height="18" rx="9" fill="#4f46e5"/>
-                <text x="130" y="50" fill="#fff" font-size="9" font-family="sans-serif" font-weight="700">Comment: LINK</text>
-                <rect x="122" y="64" width="102" height="28" rx="8" fill="#1e293b" stroke="#334155"/>
-                <text x="130" y="81" fill="#34d399" font-size="9" font-family="sans-serif" font-weight="700">✓ DM &amp; Link Sent!</text>
+                <rect x="112" y="26" width="124" height="78" rx="14" fill="#0f172a"/>
+                <rect x="120" y="38" width="92" height="18" rx="9" fill="#4f46e5"/>
+                <text x="128" y="50" fill="#fff" font-size="9" font-family="sans-serif" font-weight="700">Comment: LINK</text>
+                <rect x="120" y="64" width="108" height="28" rx="8" fill="#1e293b" stroke="#334155"/>
+                <text x="128" y="81" fill="#34d399" font-size="9" font-family="sans-serif" font-weight="700">✓ DM &amp; Link Sent!</text>
               </svg>
             </div>
           </div>
 
           <div class="grid-4">
             <div class="card">
-              <div class="stat-label">Comments Triggered</div>
+              <div class="stat-label">Comments &amp; Triggers</div>
               <div class="stat-val" id="statTriggers">0</div>
             </div>
             <div class="card">
-              <div class="stat-label">DMs Delivered</div>
-              <div class="stat-val" id="statDms">0</div>
+              <div class="stat-label">DMs &amp; Link Clicks</div>
+              <div class="stat-val"><span id="statDms">0</span> <span class="muted" style="font-size:13px">/ <span id="statClicks">0</span> clicks</span></div>
             </div>
             <div class="card">
               <div class="stat-label">New Followers</div>
-              <div class="stat-val" id="statFollows">0</div>
+              <div class="stat-val"><span id="statFollows">0</span> <span class="pill live" id="statConvRate" style="font-size:11px;vertical-align:middle">0% conv</span></div>
             </div>
             <div class="card">
               <div class="stat-label">Connected Account</div>
@@ -336,16 +340,23 @@
             <div>
               <div class="card" style="margin-bottom:16px">
                 <div class="row" style="margin-bottom:10px">
-                  <h3><span class="step-badge">1</span>Choose Post or Reel</h3>
+                  <h3><span class="step-badge">1</span>Choose Trigger &amp; Post</h3>
                   <button class="btn-ghost" onclick="loadInstagramMedia()">↻ Load My Posts</button>
                 </div>
-                <div class="seg">
-                  <button class="seg-btn active" id="scopeAllBtn" onclick="setPostScope('ALL')">Any Post or Reel</button>
-                  <button class="seg-btn" id="scopeSpecificBtn" onclick="setPostScope('SPECIFIC')">Specific Post / Reel</button>
+                <div class="seg" style="margin-bottom:10px">
+                  <button class="seg-btn active" id="trigCommentBtn" onclick="setTriggerType('comment')">💬 Post/Reel Comment</button>
+                  <button class="seg-btn" id="trigDmBtn" onclick="setTriggerType('dm')">🤖 Inbound DM Bot</button>
+                  <button class="seg-btn" id="trigStoryBtn" onclick="setTriggerType('story')">📖 Story Reply</button>
                 </div>
-                <div id="mediaPickerWrap" class="hidden">
-                  <div id="mediaPickerStatus" class="muted" style="margin-top:10px">Loading your posts...</div>
-                  <div id="mediaGrid" class="media-grid"></div>
+                <div id="postScopeWrap">
+                  <div class="seg">
+                    <button class="seg-btn active" id="scopeAllBtn" onclick="setPostScope('ALL')">Any Post or Reel</button>
+                    <button class="seg-btn" id="scopeSpecificBtn" onclick="setPostScope('SPECIFIC')">Specific Post / Reel</button>
+                  </div>
+                  <div id="mediaPickerWrap" class="hidden">
+                    <div id="mediaPickerStatus" class="muted" style="margin-top:10px">Loading your posts...</div>
+                    <div id="mediaGrid" class="media-grid"></div>
+                  </div>
                 </div>
               </div>
 
@@ -375,10 +386,15 @@
                     <input id="ruleCtaLabel" value="Get Free Access" oninput="updateBuilderPreview()" />
                   </div>
                   <div style="flex:1">
-                    <label>Destination URL</label>
+                    <label>Destination URL (or upload PDF below)</label>
                     <input id="ruleCtaUrl" value="https://hancreative.in" oninput="updateBuilderPreview()" />
                   </div>
                 </div>
+                <div style="margin-top:10px;padding:10px;background:var(--subtle);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                  <span class="muted" style="font-size:12px">📄 <b>Send a PDF / Ebook?</b> Upload &amp; Flow hosts it automatically:</span>
+                  <input type="file" id="pdfUploadInput" accept=".pdf,.png,.jpg,.zip" style="width:auto;padding:4px;font-size:12px" onchange="uploadLeadPdf(this)" />
+                </div>
+                <p id="uploadStatus" class="muted" style="margin:6px 0 0;font-size:12px"></p>
                 <div style="margin-top:18px;display:flex;gap:10px">
                   <button class="btn" onclick="createRule()">Save &amp; Go Live 🚀</button>
                   <button class="btn-ghost" onclick="showTab('automations')">Cancel</button>
@@ -463,6 +479,10 @@
               <h2>Instagram Connection</h2>
               <p class="muted">Connect your Instagram Professional account in 1 click to start automating comments &amp; DMs.</p>
               <a href="/api/auth/instagram" class="btn" style="margin:6px 0 12px">📸 Connect with Instagram (1-Click)</a>
+              <div class="list-item" style="background:var(--subtle);border-color:#cbd5e1;margin-top:4px">
+                <b style="font-size:12px">Using a Personal Instagram account?</b>
+                <div class="muted" style="font-size:12px">Meta requires a free Creator/Business account. Switch in 30 seconds: <i>Instagram Settings → Account type and tools → Switch to professional account → Creator</i>.</div>
+              </div>
 
               <div id="ownerDevSettings" class="hidden" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
                 <div class="muted" style="font-weight:700;margin-bottom:6px">Owner Developer Settings (Admin Only)</div>
@@ -553,6 +573,7 @@
     let authMode = 'login';
     let selectedPostId = 'ALL';
     let selectedPostTitle = 'Any Post or Reel';
+    let selectedTriggerType = 'comment';
     let igMediaList = [];
 
     const TAB_TITLES = {
@@ -700,7 +721,12 @@
       state = await res.json();
       document.getElementById('statTriggers').textContent = state.stats.totalTriggers || 0;
       document.getElementById('statDms').textContent = state.stats.totalDms || 0;
+      document.getElementById('statClicks').textContent = state.stats.totalClicks || 0;
       document.getElementById('statFollows').textContent = state.stats.totalFollows || 0;
+      const conv = state.stats.totalTriggers
+        ? Math.round(((state.stats.totalFollows || 0) / state.stats.totalTriggers) * 100)
+        : 0;
+      document.getElementById('statConvRate').textContent = conv + '% conv';
 
       const badge = document.getElementById('modeBadge');
       const igStat = document.getElementById('statIgStatus');
@@ -746,8 +772,10 @@
             </div>
           </div>
           <div style="margin-top:8px">
+            <span class="pill">${r.triggerType === 'dm' ? '🤖 DM Bot' : r.triggerType === 'story' ? '📖 Story Reply' : '💬 Comment'}</span>
             ${(r.keywords || []).map((k) => `<span class="kw">${escapeHtml(k)}</span>`).join('')}
             ${r.followGateEnabled ? '<span class="pill">Follow-Gate ON</span>' : ''}
+            <span class="muted" style="margin-left:6px">Clicks: <b>${r.clicksCount || 0}</b></span>
           </div>
         </div>
       `).join('');
@@ -768,6 +796,43 @@
           <span class="pill ${l.status === 'link_delivered' ? 'live' : ''}">${l.status === 'link_delivered' ? 'Link Sent' : 'Follow-Gate'}</span>
         </div>
       `).join('');
+    }
+
+    function setTriggerType(t) {
+      selectedTriggerType = t;
+      document.getElementById('trigCommentBtn').classList.toggle('active', t === 'comment');
+      document.getElementById('trigDmBtn').classList.toggle('active', t === 'dm');
+      document.getElementById('trigStoryBtn').classList.toggle('active', t === 'story');
+      document.getElementById('postScopeWrap').classList.toggle('hidden', t !== 'comment');
+      if (t === 'dm') selectedPostTitle = 'Inbound DM Message';
+      else if (t === 'story') selectedPostTitle = 'Instagram Story Reply';
+      else if (selectedPostId === 'ALL') selectedPostTitle = 'Any Post or Reel';
+      updateBuilderPreview();
+    }
+
+    async function uploadLeadPdf(input) {
+      const file = input.files?.[0];
+      if (!file) return;
+      const statusEl = document.getElementById('uploadStatus');
+      statusEl.textContent = 'Uploading ' + file.name + '...';
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: file.name, dataBase64: reader.result })
+        });
+        const data = await res.json();
+        if (res.ok && data.url) {
+          document.getElementById('ruleCtaUrl').value = data.url;
+          document.getElementById('ruleCtaLabel').value = 'Download PDF';
+          statusEl.textContent = 'Uploaded ✓ Link ready: ' + data.url;
+          updateBuilderPreview();
+        } else {
+          statusEl.textContent = data.error || 'Upload failed.';
+        }
+      };
+      reader.readAsDataURL(file);
     }
 
     function setPostScope(scope) {
@@ -844,6 +909,7 @@
     async function createRule() {
       const payload = {
         name: document.getElementById('ruleName').value,
+        triggerType: selectedTriggerType,
         postId: selectedPostId,
         postTitle: selectedPostTitle,
         keywords: document.getElementById('ruleKeywords').value,
