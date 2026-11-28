@@ -175,6 +175,34 @@
   </header>
 
   <main class="container">
+    <!-- FRIENDLY ONBOARDING CARD (FRESH ACCOUNT EXPERIENCE) -->
+    <div id="onboardingBanner" class="card" style="margin-bottom:18px;background:linear-gradient(135deg, rgba(124,92,255,0.16), rgba(255,77,141,0.10));border-color:rgba(124,92,255,0.4)">
+      <div class="row">
+        <div>
+          <h2 style="margin-bottom:4px">Welcome to Flow — Connect &amp; Automate in 3 Easy Steps</h2>
+          <p class="muted" style="margin:0">Turn Instagram comments into automatic DMs &amp; followers — completely free to start.</p>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <a href="/api/auth/instagram" id="heroConnectBtn" class="btn" style="text-decoration:none">📸 Connect with Instagram</a>
+          <button class="btn-secondary" onclick="showTab('builder')">+ Create First Rule</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:14px">
+        <div class="rule-item" style="margin:0">
+          <b>1. Connect Instagram</b>
+          <div class="muted" id="step1Status">Click "Connect with Instagram" above and tap Allow.</div>
+        </div>
+        <div class="rule-item" style="margin:0">
+          <b>2. Set Your Keyword</b>
+          <div class="muted" id="step2Status">Choose a word like <code>LINK</code> and paste your link.</div>
+        </div>
+        <div class="rule-item" style="margin:0">
+          <b>3. Auto-DM 24/7</b>
+          <div class="muted">Flow replies to comments and sends DMs automatically.</div>
+        </div>
+      </div>
+    </div>
+
     <div class="grid-4">
       <div class="card">
         <div class="stat-label">Comments Triggered</div>
@@ -184,7 +212,7 @@
       <div class="card">
         <div class="stat-label">DMs Delivered</div>
         <div class="stat-val" id="statDms">0</div>
-        <div class="stat-sub">98% open rate</div>
+        <div class="stat-sub">Instant inbox delivery</div>
       </div>
       <div class="card">
         <div class="stat-label">New Followers Gained</div>
@@ -192,9 +220,9 @@
         <div class="stat-sub">Via Follow-Gate</div>
       </div>
       <div class="card">
-        <div class="stat-label">SaaS Revenue Potential</div>
-        <div class="stat-val">₹499<span style="font-size:14px;color:var(--muted)">/mo</span></div>
-        <div class="stat-sub">2,000 creators = ₹1.2 Cr/yr</div>
+        <div class="stat-label">Instagram Status</div>
+        <div class="stat-val" id="statIgStatus" style="font-size:20px;margin-top:8px">Not Connected</div>
+        <div class="stat-sub"><a href="/api/auth/instagram" style="color:var(--green);text-decoration:none">Connect in 1 click →</a></div>
       </div>
     </div>
 
@@ -673,14 +701,29 @@
       document.getElementById('statFollows').textContent = state.stats.totalFollows || 0;
 
       const badge = document.getElementById('modeBadge');
+      const igStat = document.getElementById('statIgStatus');
+      const step1 = document.getElementById('step1Status');
+      const step2 = document.getElementById('step2Status');
+      const heroBtn = document.getElementById('heroConnectBtn');
+
       if (state.settings.mode === 'live') {
-        badge.textContent = state.settings.igUsername
-          ? 'Live IG: @' + state.settings.igUsername
-          : 'Live Meta Mode';
+        const handle = state.settings.igUsername ? '@' + state.settings.igUsername : 'Connected ✓';
+        badge.textContent = state.settings.igUsername ? 'Live IG: ' + handle : 'Live Meta Mode';
         badge.classList.add('live');
+        igStat.textContent = handle;
+        step1.innerHTML = '<span style="color:var(--green)">✓ Connected (' + escapeHtml(handle) + ')</span>';
+        heroBtn.textContent = '✓ Instagram Connected';
       } else {
-        badge.textContent = 'Simulation Mode';
+        badge.textContent = 'Ready to Connect';
         badge.classList.remove('live');
+        igStat.textContent = 'Not Connected';
+        step1.textContent = 'Click "Connect with Instagram" above and tap Allow.';
+        heroBtn.textContent = '📸 Connect with Instagram';
+      }
+      if (state.rules.length > 0) {
+        step2.innerHTML = '<span style="color:var(--green)">✓ ' + state.rules.length + ' automation rule(s) active</span>';
+      } else {
+        step2.innerHTML = 'Choose a word like <code>LINK</code> and paste your link.';
       }
 
       document.getElementById('webhookUrl').value = window.location.origin + '/api/webhook/instagram';

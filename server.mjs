@@ -70,82 +70,12 @@ const DEFAULT_DB = {
     verifyToken: 'flow_verify_2026',
     igAccessToken: '',
     igBusinessAccountId: '',
+    igUsername: '',
     mode: 'simulation',
     planPriceInr: 499
   },
-  rules: [
-    {
-      id: 'rule_1',
-      name: 'Free AI Tools Notion List',
-      postTitle: 'Reel: Top 10 Free AI Tools in 2026',
-      keywords: ['LINK', 'AI', 'TOOLS'],
-      matchType: 'contains',
-      active: true,
-      publicReplyEnabled: true,
-      publicReplies: [
-        'Sent you the link in DM! Check your message requests 🔥',
-        'Just DMed you the list! 📩',
-        'Check your inbox, sent it over! 🚀'
-      ],
-      followGateEnabled: true,
-      nonFollowerMessage:
-        'Hey {{username}}! 👋 Thanks for commenting! Please follow our page first so I can unlock the link for you. Tap "I Followed" below once done!',
-      dmMessage:
-        'Awesome, thanks for following {{username}}! 🎉 Here is your free Notion list of AI tools:',
-      ctaLabel: 'Open Free AI List',
-      ctaUrl: 'https://example.com/free-ai-tools',
-      triggersCount: 142,
-      dmsSentCount: 138,
-      followsGainedCount: 64
-    },
-    {
-      id: 'rule_2',
-      name: 'Course Discount Coupon',
-      postTitle: 'Post: How I Built a 6-Figure Side Hustle',
-      keywords: ['COURSE', 'GUIDE', 'PDF'],
-      matchType: 'contains',
-      active: true,
-      publicReplyEnabled: true,
-      publicReplies: [
-        'DMed you the PDF guide! Let me know what you think 🙌'
-      ],
-      followGateEnabled: false,
-      nonFollowerMessage: '',
-      dmMessage:
-        'Hey {{username}}! Here is the step-by-step PDF guide you asked for:',
-      ctaLabel: 'Download PDF Guide',
-      ctaUrl: 'https://example.com/side-hustle-pdf',
-      triggersCount: 89,
-      dmsSentCount: 89,
-      followsGainedCount: 0
-    }
-  ],
-  logs: [
-    {
-      id: 'log_1',
-      timestamp: new Date(Date.now() - 1000 * 60 * 18).toISOString(),
-      ruleId: 'rule_1',
-      ruleName: 'Free AI Tools Notion List',
-      username: '@aarav.creates',
-      commentText: 'Send LINK please!',
-      isFollower: false,
-      status: 'follow_gate_sent',
-      publicReply: 'Sent you the link in DM! Check your message requests 🔥',
-      dmSent: 'Hey @aarav.creates! 👋 Thanks for commenting! Please follow our page first...'
-    },
-    {
-      id: 'log_2',
-      timestamp: new Date(Date.now() - 1000 * 60 * 6).toISOString(),
-      ruleId: 'rule_1',
-      ruleName: 'Free AI Tools Notion List',
-      username: '@priya_designs',
-      commentText: 'AI tools link!',
-      isFollower: true,
-      status: 'link_delivered',
-      publicReply: 'Just DMed you the list! 📩',
-      dmSent: 'Awesome, thanks for following @priya_designs! 🎉 Here is your free Notion list...'
-    }
-  ]
+  rules: [],
+  logs: []
 };
 
 function loadDb() {
