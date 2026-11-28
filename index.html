@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flow — Instagram Comment-to-DM & Follow-Gate SaaS</title>
+  <style>
+    :root {
+      --bg: #0b0d14;
+      --card: #131724;
+      --card-2: #1a2033;
+      --border: #252c44;
+      --text: #f3f5fc;
+      --muted: #98a2c2;
+      --accent: #7c5cff;
+      --accent-2: #ff4d8d;
+      --green: #22c55e;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(19, 23, 36, 0.9);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .container { max-width: 1180px; margin: 0 auto; padding: 18px 20px; }
+    .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center; font-weight: 800;
+    }
+    .badge {
+      font-size: 12px; padding: 4px 10px; border-radius: 999px;
+      background: rgba(124, 92, 255, 0.16); color: #c4b5fd; border: 1px solid rgba(124, 92, 255, 0.35);
+    }
+    .badge.live { background: rgba(34, 197, 94, 0.15); color: #86efac; border-color: rgba(34, 197, 94, 0.4); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab {
+      background: transparent; color: var(--muted); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px;
+    }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .grid-2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px;
+    }
+    .stat-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-val { font-size: 28px; font-weight: 800; margin-top: 4px; }
+    .stat-sub { font-size: 12px; color: var(--green); margin-top: 2px; }
+    h2 { margin: 0 0 12px; font-size: 17px; }
+    h3 { margin: 0 0 8px; font-size: 15px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .btn {
+      background: linear-gradient(135deg, var(--accent), #5b3df5);
+      color: #fff; border: none; padding: 10px 16px; border-radius: 9px;
+      font-weight: 600; cursor: pointer; font-size: 13px;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn-secondary {
+      background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600;
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3);
+      padding: 6px 10px; border-radius: 7px; cursor: pointer; font-size: 12px;
+    }
+    .rule-item {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px; margin-bottom: 12px;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .kw {
+      display: inline-block; background: rgba(255, 77, 141, 0.14); color: #f9a8d4;
+      border: 1px solid rgba(255, 77, 141, 0.35); border-radius: 6px;
+      padding: 2px 8px; font-size: 11px; font-weight: 700; margin-right: 4px;
+    }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; font-weight: 600; }
+    input, textarea, select {
+      width: 100%; background: #0f1320; color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; font-size: 13px;
+    }
+    textarea { min-height: 68px; resize: vertical; }
+    .phone {
+      background: #090b10; border: 2px solid #2b324b; border-radius: 22px;
+      padding: 16px; min-height: 360px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .bubble {
+      max-width: 88%; padding: 10px 13px; border-radius: 14px; font-size: 13px;
+    }
+    .bubble.user { align-self: flex-end; background: var(--accent); color: #fff; }
+    .bubble.bot { align-self: flex-start; background: #1c2235; border: 1px solid var(--border); }
+    .cta-pill {
+      display: inline-block; margin-top: 8px; background: #fff; color: #111;
+      padding: 7px 12px; border-radius: 8px; font-weight: 700; font-size: 12px; text-decoration: none;
+    }
+    .hidden { display: none; }
+    .log-row {
+      border-bottom: 1px solid var(--border); padding: 10px 0; font-size: 13px;
+    }
+    .log-row:last-child { border-bottom: none; }
+    code {
+      background: #0f1320; padding: 2px 6px; border-radius: 5px; font-size: 12px; color: #c4b5fd;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        <div class="logo">F</div>
+        <span>Flow</span>
+        <span id="modeBadge" class="badge">Simulation Mode</span>
+      </div>
+      <div class="tabs">
+        <button class="tab active" onclick="showTab('dashboard')">Dashboard & Simulator</button>
+        <button class="tab" onclick="showTab('builder')">+ New Automation</button>
+        <button class="tab" onclick="showTab('connect')">Meta Connect & Pricing</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="grid-4">
+      <div class="card">
+        <div class="stat-label">Comments Triggered</div>
+        <div class="stat-val" id="statTriggers">0</div>
+        <div class="stat-sub">Auto-replied in &lt;2s</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">DMs Delivered</div>
+        <div class="stat-val" id="statDms">0</div>
+        <div class="stat-sub">98% open rate</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">New Followers Gained</div>
+        <div class="stat-val" id="statFollows">0</div>
+        <div class="stat-sub">Via Follow-Gate</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">SaaS Revenue Potential</div>
+        <div class="stat-val">₹499<span style="font-size:14px;color:var(--muted)">/mo</span></div>
+        <div class="stat-sub">2,000 creators = ₹1.2 Cr/yr</div>
+      </div>
+    </div>
+
+    <!-- TAB 1: DASHBOARD & SIMULATOR -->
+    <section id="tab-dashboard" class="grid-2">
+      <div>
+        <div class="card" style="margin-bottom:18px">
+          <div class="row" style="margin-bottom:12px">
+            <h2>Active Comment-to-DM Automations</h2>
+            <button class="btn" onclick="showTab('builder')">+ Create Rule</button>
+          </div>
+          <div id="rulesList"></div>
+        </div>
+
+        <div class="card">
+          <h2>Recent Automation Activity</h2>
+          <div id="logsList"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>Live Follow-Gate Simulator</h2>
+          <p class="muted">Test how your Instagram comment reply + follow check + DM link works before connecting Meta.</p>
+
+          <label>Instagram Username</label>
+          <input id="simUser" value="@rohan_99" />
+
+          <label>Comment on Reel / Post</label>
+          <input id="simComment" value="Send LINK please!" />
+
+          <label style="display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer">
+            <input type="checkbox" id="simFollower" style="width:auto" />
+            <span>User already follows your account?</span>
+          </label>
+
+          <div style="margin-top:14px;display:flex;gap:8px">
+            <button class="btn" onclick="runSimulation()">Simulate Comment</button>
+            <button class="btn-secondary" onclick="simulateFollowAndRetry()">Simulate "I Followed" Click</button>
+          </div>
+
+          <div class="phone" id="phonePreview" style="margin-top:16px">
+            <div class="muted" style="text-align:center;margin:auto">Click "Simulate Comment" to preview the live Instagram DM flow.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: BUILDER -->
+    <section id="tab-builder" class="hidden">
+      <div class="card" style="max-width:680px;margin:0 auto">
+        <h2>Create New Comment-to-DM Rule</h2>
+        <p class="muted">Set a keyword trigger, public comment reply, and optional Follow-Gate.</p>
+
+        <label>Automation Name</label>
+        <input id="ruleName" placeholder="e.g., Free Resume Template" />
+
+        <label>Target Post / Reel</label>
+        <input id="rulePost" placeholder="e.g., Reel: How to crack interviews" />
+
+        <label>Trigger Keywords (comma-separated)</label>
+        <input id="ruleKeywords" placeholder="LINK, FREE, TEMPLATE" />
+
+        <label>Public Comment Reply (randomizes or sends this)</label>
+        <input id="rulePublicReply" value="Sent you the link in DM! Check your inbox 🔥" />
+
+        <label style="display:flex;align-items:center;gap:8px;margin-top:14px;cursor:pointer">
+          <input type="checkbox" id="ruleFollowGate" checked style="width:auto" />
+          <span>Enable Follow-Gate (Ask non-followers to follow before sending the link)</span>
+        </label>
+
+        <label>Message for Non-Followers</label>
+        <textarea id="ruleNonFollower">Hey {{username}}! 👋 Thanks for commenting! Please follow our page first so I can unlock the link for you.</textarea>
+
+        <label>Final DM Message (After Following)</label>
+        <textarea id="ruleDm">Awesome, thanks for following {{username}}! 🎉 Here is your link:</textarea>
+
+        <div class="row">
+          <div style="flex:1">
+            <label>Button Text</label>
+            <input id="ruleCtaLabel" value="Get Free Access" />
+          </div>
+          <div style="flex:1">
+            <label>Destination URL</label>
+            <input id="ruleCtaUrl" value="https://example.com/resource" />
+          </div>
+        </div>
+
+        <div style="margin-top:16px;display:flex;gap:10px">
+          <button class="btn" onclick="createRule()">Save Automation</button>
+          <button class="btn-secondary" onclick="showTab('dashboard')">Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CONNECT & PRICING -->
+    <section id="tab-connect" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Connect Real Instagram (Meta Graph API)</h2>
+          <p class="muted">Your webhook endpoint is already live in this server. When you create a Meta App (developers.facebook.com), paste these details:</p>
+
+          <label>Webhook Callback URL (after deploying to Render/Railway/VPS)</label>
+          <input id="webhookUrl" readonly />
+
+          <label>Verify Token</label>
+          <input id="verifyToken" />
+
+          <label>Instagram Graph Access Token (optional for live mode)</label>
+          <input id="igAccessToken" type="password" placeholder="Paste Meta Page/IG Access Token" />
+
+          <button class="btn" style="margin-top:14px" onclick="saveSettings()">Save Meta Settings</button>
+          <p id="settingsStatus" class="muted" style="margin-top:8px"></p>
+        </div>
+
+        <div class="card">
+          <h2>Monetization Plan (Ready to Sell)</h2>
+          <p class="muted">How you make ₹1 Crore+ ARR with this exact tool:</p>
+          <div class="rule-item">
+            <strong>Free Tier — ₹0/mo</strong>
+            <div class="muted">Up to 100 DMs/month • "Powered by Flow" branding (drives viral signups!)</div>
+          </div>
+          <div class="rule-item">
+            <strong>Creator Pro — ₹499/mo ($9/mo)</strong>
+            <div class="muted">Unlimited Comment-to-DM • Follow-Gate • Custom reply variations</div>
+          </div>
+          <div class="rule-item">
+            <strong>Agency / Brand — ₹1,999/mo ($29/mo)</strong>
+            <div class="muted">Up to 10 Instagram accounts • Priority webhooks • Analytics export</div>
+          </div>
+          <p class="muted">Tip: Hook up <strong>Razorpay</strong> (India) or <strong>LemonSqueezy/Stripe</strong> (Global) for automated subscriptions.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let state = { rules: [], logs: [], stats: {}, settings: {} };
+
+    function showTab(name) {
+      ['dashboard', 'builder', 'connect'].forEach((t) => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+      });
+      document.querySelectorAll('.tab').forEach((btn, i) => {
+        const map = ['dashboard', 'builder', 'connect'];
+        btn.classList.toggle('active', map[i] === name);
+      });
+    }
+
+    async function loadState() {
+      const res = await fetch('/api/state');
+      state = await res.json();
+      document.getElementById('statTriggers').textContent = state.stats.totalTriggers || 0;
+      document.getElementById('statDms').textContent = state.stats.totalDms || 0;
+      document.getElementById('statFollows').textContent = state.stats.totalFollows || 0;
+
+      const badge = document.getElementById('modeBadge');
+      if (state.settings.mode === 'live') {
+        badge.textContent = 'Live Meta Mode';
+        badge.classList.add('live');
+      } else {
+        badge.textContent = 'Simulation Mode';
+        badge.classList.remove('live');
+      }
+
+      document.getElementById('webhookUrl').value = window.location.origin + '/api/webhook/instagram';
+      document.getElementById('verifyToken').value = state.settings.verifyToken || '';
+
+      renderRules();
+      renderLogs();
+    }
+
+    function renderRules() {
+      const el = document.getElementById('rulesList');
+      if (!state.rules.length) {
+        el.innerHTML = '<p class="muted">No rules yet. Click "+ Create Rule" to add one.</p>';
+        return;
+      }
+      el.innerHTML = state.rules
+        .map(
+          (r) => `
+        <div class="rule-item">
+          <div class="row">
+            <div>
+              <strong>${escapeHtml(r.name)}</strong>
+              <div class="muted">${escapeHtml(r.postTitle)}</div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center">
+              <button class="btn-secondary" onclick="toggleRule('${r.id}', ${!r.active})">${r.active ? 'Active ✓' : 'Paused'}</button>
+              <button class="btn-danger" onclick="deleteRule('${r.id}')">Delete</button>
+            </div>
+          </div>
+          <div style="margin-top:8px">
+            ${(r.keywords || []).map((k) => `<span class="kw">${escapeHtml(k)}</span>`).join('')}
+            ${r.followGateEnabled ? '<span class="badge">Follow-Gate ON</span>' : ''}
+          </div>
+          <div class="muted" style="margin-top:8px">
+            Triggers: <b>${r.triggersCount}</b> • DMs: <b>${r.dmsSentCount}</b> • Follows gained: <b>${r.followsGainedCount}</b>
+          </div>
+        </div>
+      `
+        )
+        .join('');
+    }
+
+    function renderLogs() {
+      const el = document.getElementById('logsList');
+      if (!state.logs.length) {
+        el.innerHTML = '<p class="muted">No activity yet.</p>';
+        return;
+      }
+      el.innerHTML = state.logs
+        .slice(0, 8)
+        .map(
+          (l) => `
+        <div class="log-row">
+          <div class="row">
+            <strong>${escapeHtml(l.username)}</strong>
+            <span class="badge ${l.status === 'link_delivered' ? 'live' : ''}">${
+              l.status === 'link_delivered' ? 'Link Sent' : 'Follow-Gate Prompt'
+            }</span>
+          </div>
+          <div class="muted">Commented: "${escapeHtml(l.commentText)}" • Rule: ${escapeHtml(l.ruleName)}</div>
+        </div>
+      `
+        )
+        .join('');
+    }
+
+    async function runSimulation() {
+      const username = document.getElementById('simUser').value;
+      const commentText = document.getElementById('simComment').value;
+      const isFollower = document.getElementById('simFollower').checked;
+      const res = await fetch('/api/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, commentText, isFollower })
+      });
+      const data = await res.json();
+      renderPhonePreview(data, username, commentText);
+      await loadState();
+    }
+
+    function simulateFollowAndRetry() {
+      document.getElementById('simFollower').checked = true;
+      runSimulation();
+    }
+
+    function renderPhonePreview(data, username, commentText) {
+      const phone = document.getElementById('phonePreview');
+      if (!data.matched) {
+        phone.innerHTML = `<div class="bubble user">${escapeHtml(username)}: ${escapeHtml(commentText)}</div>
+          <div class="bubble bot">No active rule matched this comment. Try commenting <code>LINK</code> or <code>GUIDE</code>.</div>`;
+        return;
+      }
+      const l = data.log;
+      phone.innerHTML = `
+        <div class="bubble user"><b>Comment by ${escapeHtml(l.username)}:</b><br/>${escapeHtml(l.commentText)}</div>
+        ${l.publicReply ? `<div class="bubble bot"><b>Public Comment Reply:</b><br/>${escapeHtml(l.publicReply)}</div>` : ''}
+        <div class="bubble bot">
+          <b>Instagram DM:</b><br/>${escapeHtml(l.dmSent)}
+          ${
+            l.ctaUrl
+              ? `<div><a class="cta-pill" href="${escapeHtml(l.ctaUrl)}" target="_blank">${escapeHtml(l.ctaLabel)} ↗</a></div>`
+              : `<div><button class="cta-pill" style="border:none;cursor:pointer" onclick="simulateFollowAndRetry()">${escapeHtml(l.ctaLabel)}</button></div>`
+          }
+        </div>
+      `;
+    }
+
+    async function createRule() {
+      const payload = {
+        name: document.getElementById('ruleName').value,
+        postTitle: document.getElementById('rulePost').value,
+        keywords: document.getElementById('ruleKeywords').value,
+        publicReply: document.getElementById('rulePublicReply').value,
+        followGateEnabled: document.getElementById('ruleFollowGate').checked,
+        nonFollowerMessage: document.getElementById('ruleNonFollower').value,
+        dmMessage: document.getElementById('ruleDm').value,
+        ctaLabel: document.getElementById('ruleCtaLabel').value,
+        ctaUrl: document.getElementById('ruleCtaUrl').value
+      };
+      await fetch('/api/rules', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      await loadState();
+      showTab('dashboard');
+    }
+
+    async function toggleRule(id, active) {
+      await fetch('/api/rules/' + id, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ active })
+      });
+      await loadState();
+    }
+
+    async function deleteRule(id) {
+      await fetch('/api/rules/' + id, { method: 'DELETE' });
+      await loadState();
+    }
+
+    async function saveSettings() {
+      const verifyToken = document.getElementById('verifyToken').value;
+      const igAccessToken = document.getElementById('igAccessToken').value;
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ verifyToken, igAccessToken })
+      });
+      const out = await res.json();
+      document.getElementById('settingsStatus').textContent = out.ok
+        ? 'Saved! Mode: ' + out.mode
+        : 'Error saving settings.';
+      await loadState();
+    }
+
+    function escapeHtml(s) {
+      return String(s || '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    }
+
+    loadState();
+  </script>
+</body>
+</html>

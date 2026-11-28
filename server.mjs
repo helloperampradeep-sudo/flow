@@ -1,0 +1,458 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = path.join(__dirname, 'data');
+const DB_PATH = path.join(DATA_DIR, 'db.json');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const PORT = Number(process.env.PORT || 3456);
+
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+
+const DEFAULT_DB = {
+  settings: {
+    brandName: 'Flow',
+    verifyToken: 'flow_verify_2026',
+    igAccessToken: '',
+    igBusinessAccountId: '',
+    mode: 'simulation',
+    planPriceInr: 499
+  },
+  rules: [
+    {
+      id: 'rule_1',
+      name: 'Free AI Tools Notion List',
+      postTitle: 'Reel: Top 10 Free AI Tools in 2026',
+      keywords: ['LINK', 'AI', 'TOOLS'],
+      matchType: 'contains',
+      active: true,
+      publicReplyEnabled: true,
+      publicReplies: [
+        'Sent you the link in DM! Check your message requests 🔥',
+        'Just DMed you the list! 📩',
+        'Check your inbox, sent it over! 🚀'
+      ],
+      followGateEnabled: true,
+      nonFollowerMessage:
+        'Hey {{username}}! 👋 Thanks for commenting! Please follow our page first so I can unlock the link for you. Tap "I Followed" below once done!',
+      dmMessage:
+        'Awesome, thanks for following {{username}}! 🎉 Here is your free Notion list of AI tools:',
+      ctaLabel: 'Open Free AI List',
+      ctaUrl: 'https://example.com/free-ai-tools',
+      triggersCount: 142,
+      dmsSentCount: 138,
+      followsGainedCount: 64
+    },
+    {
+      id: 'rule_2',
+      name: 'Course Discount Coupon',
+      postTitle: 'Post: How I Built a 6-Figure Side Hustle',
+      keywords: ['COURSE', 'GUIDE', 'PDF'],
+      matchType: 'contains',
+      active: true,
+      publicReplyEnabled: true,
+      publicReplies: [
+        'DMed you the PDF guide! Let me know what you think 🙌'
+      ],
+      followGateEnabled: false,
+      nonFollowerMessage: '',
+      dmMessage:
+        'Hey {{username}}! Here is the step-by-step PDF guide you asked for:',
+      ctaLabel: 'Download PDF Guide',
+      ctaUrl: 'https://example.com/side-hustle-pdf',
+      triggersCount: 89,
+      dmsSentCount: 89,
+      followsGainedCount: 0
+    }
+  ],
+  logs: [
+    {
+      id: 'log_1',
+      timestamp: new Date(Date.now() - 1000 * 60 * 18).toISOString(),
+      ruleId: 'rule_1',
+      ruleName: 'Free AI Tools Notion List',
+      username: '@aarav.creates',
+      commentText: 'Send LINK please!',
+      isFollower: false,
+      status: 'follow_gate_sent',
+      publicReply: 'Sent you the link in DM! Check your message requests 🔥',
+      dmSent: 'Hey @aarav.creates! 👋 Thanks for commenting! Please follow our page first...'
+    },
+    {
+      id: 'log_2',
+      timestamp: new Date(Date.now() - 1000 * 60 * 6).toISOString(),
+      ruleId: 'rule_1',
+      ruleName: 'Free AI Tools Notion List',
+      username: '@priya_designs',
+      commentText: 'AI tools link!',
+      isFollower: true,
+      status: 'link_delivered',
+      publicReply: 'Just DMed you the list! 📩',
+      dmSent: 'Awesome, thanks for following @priya_designs! 🎉 Here is your free Notion list...'
+    }
+  ]
+};
+
+function loadDb() {
+  if (!fs.existsSync(DB_PATH)) {
+    fs.writeFileSync(DB_PATH, JSON.stringify(DEFAULT_DB, null, 2));
+    return structuredClone(DEFAULT_DB);
+  }
+  try {
+    return JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+  } catch {
+    return structuredClone(DEFAULT_DB);
+  }
+}
+
+function saveDb(db) {
+  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
+}
+
+function sendJson(res, status, data) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*'
+  });
+  res.end(JSON.stringify(data));
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 1e6) req.destroy();
+    });
+    req.on('end', () => {
+      if (!body) return resolve({});
+      try {
+        resolve(JSON.parse(body));
+      } catch {
+        reject(new Error('Invalid JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function matchRule(rules, commentText) {
+  const normalized = String(commentText || '').trim().toLowerCase();
+  if (!normalized) return null;
+  for (const rule of rules) {
+    if (!rule.active) continue;
+    const keywords = (rule.keywords || []).map((k) => k.trim().toLowerCase()).filter(Boolean);
+    const matched =
+      rule.matchType === 'exact'
+        ? keywords.some((k) => normalized === k)
+        : keywords.some((k) => normalized.includes(k));
+    if (matched) return rule;
+  }
+  return null;
+}
+
+function renderTemplate(str, username) {
+  return String(str || '').replaceAll('{{username}}', username);
+}
+
+async function sendInstagramGraphReply({ accessToken, commentId, recipientId, text }) {
+  if (!accessToken) return { ok: true, simulated: true };
+  // Real Meta Graph API call when IG_ACCESS_TOKEN / settings.igAccessToken is provided
+  const endpoint = commentId
+    ? `https://graph.facebook.com/v21.0/${encodeURIComponent(commentId)}/replies`
+    : `https://graph.facebook.com/v21.0/me/messages`;
+  const payload = commentId
+    ? { message: text }
+    : { recipient: { id: recipientId }, message: { text } };
+  const resp = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`
+    },
+    body: JSON.stringify(payload)
+  });
+  return { ok: resp.ok, status: resp.status, simulated: false };
+}
+
+async function processAutomation(db, { username, commentText, isFollower, ruleId, commentId, senderId }) {
+  const cleanUser = username.startsWith('@') ? username : `@${username}`;
+  const rule = ruleId
+    ? db.rules.find((r) => r.id === ruleId)
+    : matchRule(db.rules, commentText);
+
+  if (!rule) {
+    return { matched: false, message: 'No active automation rule matched this comment.' };
+  }
+
+  rule.triggersCount += 1;
+  const replies = rule.publicReplies?.length ? rule.publicReplies : ['Sent you a DM!'];
+  const publicReply = rule.publicReplyEnabled
+    ? replies[Math.floor(Math.random() * replies.length)]
+    : null;
+
+  const needsFollowGate = rule.followGateEnabled && !isFollower;
+  const dmText = needsFollowGate
+    ? renderTemplate(rule.nonFollowerMessage, cleanUser)
+    : renderTemplate(rule.dmMessage, cleanUser);
+
+  rule.dmsSentCount += 1;
+  if (!needsFollowGate && rule.followGateEnabled) {
+    rule.followsGainedCount += 1;
+  }
+
+  const logEntry = {
+    id: `log_${crypto.randomUUID().slice(0, 8)}`,
+    timestamp: new Date().toISOString(),
+    ruleId: rule.id,
+    ruleName: rule.name,
+    username: cleanUser,
+    commentText,
+    isFollower: Boolean(isFollower),
+    status: needsFollowGate ? 'follow_gate_sent' : 'link_delivered',
+    publicReply,
+    dmSent: dmText,
+    ctaLabel: needsFollowGate ? 'I Followed — Send Link' : rule.ctaLabel,
+    ctaUrl: needsFollowGate ? null : rule.ctaUrl
+  };
+
+  db.logs.unshift(logEntry);
+  if (db.logs.length > 100) db.logs = db.logs.slice(0, 100);
+  saveDb(db);
+
+  if (db.settings.igAccessToken && (commentId || senderId)) {
+    if (publicReply && commentId) {
+      await sendInstagramGraphReply({
+        accessToken: db.settings.igAccessToken,
+        commentId,
+        text: publicReply
+      }).catch(() => {});
+    }
+    if (senderId) {
+      await sendInstagramGraphReply({
+        accessToken: db.settings.igAccessToken,
+        recipientId: senderId,
+        text: needsFollowGate ? dmText : `${dmText}\n\n${rule.ctaLabel}: ${rule.ctaUrl}`
+      }).catch(() => {});
+    }
+  }
+
+  return { matched: true, rule, log: logEntry };
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const pathname = url.pathname;
+
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type'
+    });
+    return res.end();
+  }
+
+  // Meta Instagram Webhook Verification
+  if (pathname === '/api/webhook/instagram' && req.method === 'GET') {
+    const db = loadDb();
+    const mode = url.searchParams.get('hub.mode');
+    const token = url.searchParams.get('hub.verify_token');
+    const challenge = url.searchParams.get('hub.challenge');
+    if (mode === 'subscribe' && token === db.settings.verifyToken) {
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      return res.end(challenge || 'OK');
+    }
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    return res.end('Verification failed');
+  }
+
+  // Meta Instagram Webhook Event Receiver
+  if (pathname === '/api/webhook/instagram' && req.method === 'POST') {
+    try {
+      const payload = await readBody(req);
+      const db = loadDb();
+      const results = [];
+      for (const entry of payload.entry || []) {
+        for (const change of entry.changes || []) {
+          if (change.field === 'comments' && change.value) {
+            const val = change.value;
+            const out = await processAutomation(db, {
+              username: val.from?.username || 'instagram_user',
+              commentText: val.text || '',
+              isFollower: false,
+              commentId: val.id,
+              senderId: val.from?.id
+            });
+            results.push(out);
+          }
+        }
+      }
+      return sendJson(res, 200, { received: true, processed: results.length });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname === '/api/state' && req.method === 'GET') {
+    const db = loadDb();
+    const stats = db.rules.reduce(
+      (acc, r) => {
+        acc.totalTriggers += r.triggersCount || 0;
+        acc.totalDms += r.dmsSentCount || 0;
+        acc.totalFollows += r.followsGainedCount || 0;
+        return acc;
+      },
+      { totalTriggers: 0, totalDms: 0, totalFollows: 0 }
+    );
+    return sendJson(res, 200, {
+      settings: {
+        ...db.settings,
+        igAccessToken: db.settings.igAccessToken ? '••••••••' : ''
+      },
+      rules: db.rules,
+      logs: db.logs,
+      stats
+    });
+  }
+
+  if (pathname === '/api/rules' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const db = loadDb();
+      const newRule = {
+        id: `rule_${crypto.randomUUID().slice(0, 8)}`,
+        name: String(body.name || 'Untitled Automation').trim(),
+        postTitle: String(body.postTitle || 'Any Reel / Post').trim(),
+        keywords: Array.isArray(body.keywords)
+          ? body.keywords
+          : String(body.keywords || 'LINK')
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+        matchType: body.matchType === 'exact' ? 'exact' : 'contains',
+        active: body.active !== false,
+        publicReplyEnabled: body.publicReplyEnabled !== false,
+        publicReplies: Array.isArray(body.publicReplies) && body.publicReplies.length
+          ? body.publicReplies
+          : [String(body.publicReply || 'Sent you a DM! Check your inbox 🔥')],
+        followGateEnabled: Boolean(body.followGateEnabled),
+        nonFollowerMessage: String(
+          body.nonFollowerMessage ||
+            'Hey {{username}}! Please follow first so I can unlock the link for you.'
+        ),
+        dmMessage: String(
+          body.dmMessage || 'Hey {{username}}! Here is the link you requested:'
+        ),
+        ctaLabel: String(body.ctaLabel || 'Open Link'),
+        ctaUrl: String(body.ctaUrl || 'https://example.com'),
+        triggersCount: 0,
+        dmsSentCount: 0,
+        followsGainedCount: 0
+      };
+      db.rules.unshift(newRule);
+      saveDb(db);
+      return sendJson(res, 201, { rule: newRule });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname.startsWith('/api/rules/') && req.method === 'PUT') {
+    try {
+      const id = pathname.split('/').pop();
+      const body = await readBody(req);
+      const db = loadDb();
+      const idx = db.rules.findIndex((r) => r.id === id);
+      if (idx === -1) return sendJson(res, 404, { error: 'Rule not found' });
+      db.rules[idx] = { ...db.rules[idx], ...body, id };
+      saveDb(db);
+      return sendJson(res, 200, { rule: db.rules[idx] });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname.startsWith('/api/rules/') && req.method === 'DELETE') {
+    const id = pathname.split('/').pop();
+    const db = loadDb();
+    db.rules = db.rules.filter((r) => r.id !== id);
+    saveDb(db);
+    return sendJson(res, 200, { deleted: true });
+  }
+
+  if (pathname === '/api/simulate' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const db = loadDb();
+      const result = await processAutomation(db, {
+        username: String(body.username || '@demo_user'),
+        commentText: String(body.commentText || ''),
+        isFollower: Boolean(body.isFollower),
+        ruleId: body.ruleId || undefined
+      });
+      return sendJson(res, 200, result);
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname === '/api/settings' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const db = loadDb();
+      db.settings = {
+        ...db.settings,
+        verifyToken: body.verifyToken ?? db.settings.verifyToken,
+        igBusinessAccountId: body.igBusinessAccountId ?? db.settings.igBusinessAccountId,
+        igAccessToken:
+          body.igAccessToken && body.igAccessToken !== '••••••••'
+            ? body.igAccessToken
+            : db.settings.igAccessToken,
+        mode: db.settings.igAccessToken || body.igAccessToken ? 'live' : 'simulation'
+      };
+      saveDb(db);
+      return sendJson(res, 200, { ok: true, mode: db.settings.mode });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  // Meta-required Privacy Policy & Data Deletion pages
+  if (pathname === '/privacy' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Privacy Policy — Flow</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6;color:#111}</style></head><body><h1>Privacy Policy — Flow</h1><p>Flow processes Instagram comment and messaging webhook events solely to deliver automated replies and direct messages configured by the account owner.</p><p>We do not sell, rent, or share user data with third parties. Access tokens and automation rules are used only to perform requested automations.</p><p>To request data deletion, visit <a href="/data-deletion">/data-deletion</a>.</p></body></html>`);
+  }
+
+  if (pathname === '/data-deletion' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Data Deletion — Flow</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6;color:#111}</style></head><body><h1>User Data Deletion Instructions</h1><p>You can disconnect your Instagram account and delete your Flow automation rules and logs at any time from the dashboard, or by revoking app access in your Instagram/Facebook Settings &rarr; Apps and Websites.</p></body></html>`);
+  }
+
+  // Static files
+  const safePath = pathname === '/' ? '/index.html' : pathname;
+  const filePath = path.join(PUBLIC_DIR, safePath);
+  if (filePath.startsWith(PUBLIC_DIR) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+    const ext = path.extname(filePath);
+    const mime =
+      ext === '.html'
+        ? 'text/html; charset=utf-8'
+        : ext === '.js'
+        ? 'application/javascript'
+        : ext === '.css'
+        ? 'text/css'
+        : 'application/octet-stream';
+    res.writeHead(200, { 'Content-Type': mime });
+    return fs.createReadStream(filePath).pipe(res);
+  }
+
+  res.writeHead(404, { 'Content-Type': 'text/plain' });
+  res.end('Not found');
+});
+
+server.listen(PORT, () => {
+  console.log(`CommentFlow running at http://localhost:${PORT}`);
+});
