@@ -432,6 +432,9 @@
           <label>Verify Token</label>
           <input id="verifyToken" />
 
+          <label>Instagram Account ID (e.g. 17841479733755342)</label>
+          <input id="igBusinessAccountId" placeholder="Paste ID from Meta 2. Generate access tokens" />
+
           <label>Manual Test Access Token (optional)</label>
           <input id="igAccessToken" type="password" placeholder="Paste Meta Page/IG Access Token" />
 
@@ -859,6 +862,7 @@
       document.getElementById('webhookUrl').value = window.location.origin + '/api/webhook/instagram';
       document.getElementById('oauthRedirectUrl').value = window.location.origin + '/api/auth/instagram/callback';
       document.getElementById('verifyToken').value = state.settings.verifyToken || '';
+      document.getElementById('igBusinessAccountId').value = state.settings.igBusinessAccountId || '';
 
       renderRules();
       renderLogs();
@@ -1001,10 +1005,11 @@
     async function saveSettings() {
       const verifyToken = document.getElementById('verifyToken').value;
       const igAccessToken = document.getElementById('igAccessToken').value;
+      const igBusinessAccountId = document.getElementById('igBusinessAccountId').value.trim();
       const res = await fetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ verifyToken, igAccessToken })
+        body: JSON.stringify({ verifyToken, igAccessToken, igBusinessAccountId })
       });
       const out = await res.json();
       document.getElementById('settingsStatus').textContent = out.ok

@@ -520,7 +520,22 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { connected: true, media: data.data || [] });
       }
 
-      // Unified Login / Facebook Graph API token (EAA...)
+      // If user provided direct Instagram Account ID (from Meta Unified Login), query it directly
+      if (db.settings.igBusinessAccountId) {
+        const igResp = await fetch(
+          `https://graph.facebook.com/v21.0/${encodeURIComponent(db.settings.igBusinessAccountId)}?fields=id,username,media.limit(12){${fields}}&access_token=${encodeURIComponent(token)}`
+        );
+        const igData = await igResp.json();
+        if (igResp.ok && !igData.error) {
+          if (igData.username) {
+            db.settings.igUsername = igData.username;
+            saveDb(db);
+          }
+          return sendJson(res, 200, { connected: true, media: igData.media?.data || [] });
+        }
+      }
+
+      // Otherwise look up via Facebook Pages (/me/accounts)
       const pagesResp = await fetch(
         `https://graph.facebook.com/v21.0/me/accounts?fields=name,access_token,instagram_business_account{id,username,media.limit(12){${fields}}}&access_token=${encodeURIComponent(token)}`
       );
