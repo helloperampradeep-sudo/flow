@@ -12,8 +12,9 @@ const PORT = Number(process.env.PORT || 3456);
 const AUTH_SECRET = process.env.AUTH_SECRET || 'flow_secret_key_change_in_render';
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'admin@hancreative.in').toLowerCase();
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
-const META_APP_ID = process.env.IG_APP_ID || process.env.META_APP_ID || '';
-const META_APP_SECRET = process.env.IG_APP_SECRET || process.env.META_APP_SECRET || '';
+const META_APP_ID = process.env.META_APP_ID || process.env.IG_APP_ID || '';
+const META_APP_SECRET = process.env.META_APP_SECRET || process.env.IG_APP_SECRET || '';
+const IG_LOGIN_URL = process.env.IG_LOGIN_URL || '';
 const APP_BASE_URL = process.env.APP_BASE_URL || 'https://flow.hancreative.in';
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -389,15 +390,19 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true });
   }
 
-  // 1-Click Direct Instagram Login OAuth (no Facebook Page popup needed)
+  // 1-Click Instagram Connect (Meta Unified Login / Facebook Login for Business)
   if (pathname === '/api/auth/instagram' && req.method === 'GET') {
+    if (IG_LOGIN_URL) {
+      res.writeHead(302, { Location: IG_LOGIN_URL });
+      return res.end();
+    }
     if (!META_APP_ID) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end(`<!DOCTYPE html><html><body style="font-family:system-ui;max-width:560px;margin:60px auto;padding:20px"><h2>1-Click Instagram Connect Not Configured Yet</h2><p>As the Flow owner, add <code>IG_APP_ID</code> and <code>IG_APP_SECRET</code> (from Meta Developers &rarr; Instagram &rarr; API setup with Instagram login) in Render &rarr; Environment Variables once.</p><a href="/">Back to Flow</a></body></html>`);
+      return res.end(`<!DOCTYPE html><html><body style="font-family:system-ui;max-width:560px;margin:60px auto;padding:20px"><h2>1-Click Instagram Connect Not Configured Yet</h2><p>As the Flow owner, add <code>IG_LOGIN_URL</code> (or <code>META_APP_ID</code> &amp; <code>META_APP_SECRET</code>) in Render &rarr; Environment Variables once.</p><a href="/">Back to Flow</a></body></html>`);
     }
     const redirectUri = `${APP_BASE_URL}/api/auth/instagram/callback`;
-    const scope = 'instagram_business_basic,instagram_business_manage_comments,instagram_business_manage_messages';
-    const oauthUrl = `https://www.instagram.com/oauth/authorize?enable_fb_login=0&force_authentication=1&client_id=${encodeURIComponent(META_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scope)}`;
+    const scope = 'instagram_basic,instagram_manage_comments,instagram_manage_messages,pages_show_list';
+    const oauthUrl = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(META_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`;
     res.writeHead(302, { Location: oauthUrl });
     return res.end();
   }
@@ -410,18 +415,8 @@ const server = http.createServer(async (req, res) => {
     }
     try {
       const redirectUri = `${APP_BASE_URL}/api/auth/instagram/callback`;
-      const form = new URLSearchParams({
-        client_id: META_APP_ID,
-        client_secret: META_APP_SECRET,
-        grant_type: 'authorization_code',
-        redirect_uri: redirectUri,
-        code
-      });
-      const tokenResp = await fetch('https://api.instagram.com/oauth/access_token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: form.toString()
-      });
+      const tokenUrl = `https://graph.facebook.com/v21.0/oauth/access_token?client_id=${encodeURIComponent(META_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&client_secret=${encodeURIComponent(META_APP_SECRET)}&code=${encodeURIComponent(code)}`;
+      const tokenResp = await fetch(tokenUrl);
       const tokenData = await tokenResp.json();
       if (!tokenData.access_token) {
         res.writeHead(302, { Location: '/?ig_error=token_missing' });
@@ -430,16 +425,20 @@ const server = http.createServer(async (req, res) => {
       const db = loadDb();
       const user = getSessionUser(req, db);
       let igUsername = '';
-      let igAccountId = String(tokenData.user_id || '');
-      const activeToken = tokenData.access_token;
+      let igAccountId = '';
+      let activeToken = tokenData.access_token;
 
       try {
-        const meResp = await fetch(
-          `https://graph.instagram.com/v21.0/me?fields=user_id,username&access_token=${encodeURIComponent(activeToken)}`
+        const pagesResp = await fetch(
+          `https://graph.facebook.com/v21.0/me/accounts?fields=name,access_token,instagram_business_account{id,username}&access_token=${encodeURIComponent(tokenData.access_token)}`
         );
-        const meData = await meResp.json();
-        if (meData.username) igUsername = meData.username;
-        if (meData.user_id) igAccountId = String(meData.user_id);
+        const pagesData = await pagesResp.json();
+        const linkedPage = (pagesData.data || []).find((p) => p.instagram_business_account);
+        if (linkedPage) {
+          igAccountId = linkedPage.instagram_business_account.id;
+          igUsername = linkedPage.instagram_business_account.username || '';
+          if (linkedPage.access_token) activeToken = linkedPage.access_token;
+        }
       } catch {}
 
       if (user) {
