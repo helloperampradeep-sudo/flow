@@ -129,6 +129,7 @@
       <div class="tabs">
         <button class="tab active" onclick="showTab('dashboard')">Dashboard & Simulator</button>
         <button class="tab" onclick="showTab('builder')">+ New Automation</button>
+        <button class="tab" onclick="showTab('demo')">▶ Watch Demo & Guide</button>
         <button class="tab" onclick="showTab('connect')">Meta Connect & Pricing</button>
       </div>
     </div>
@@ -250,7 +251,50 @@
       </div>
     </section>
 
-    <!-- TAB 3: CONNECT & PRICING -->
+    <!-- TAB 3: WATCH DEMO & HOW TO USE -->
+    <section id="tab-demo" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <div class="row" style="margin-bottom:10px">
+            <h2>▶ Interactive Product Demo</h2>
+            <div style="display:flex;gap:8px">
+              <button class="btn" id="demoPlayBtn" onclick="toggleDemo()">Pause ❚❚</button>
+              <button class="btn-secondary" onclick="restartDemo()">Restart ↺</button>
+            </div>
+          </div>
+          <p class="muted" id="demoCaption">Scene 1/4: Creator posts a Reel asking viewers to comment "LINK".</p>
+          <div style="height:6px;background:#0f1320;border-radius:999px;overflow:hidden;margin:10px 0 14px">
+            <div id="demoProgress" style="height:100%;width:25%;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width 0.4s ease"></div>
+          </div>
+          <div class="phone" id="demoStage" style="min-height:330px;justify-content:center"></div>
+          <div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap">
+            <button class="btn-secondary" onclick="goDemoScene(0)">1. Reel Post</button>
+            <button class="btn-secondary" onclick="goDemoScene(1)">2. Comment Trigger</button>
+            <button class="btn-secondary" onclick="goDemoScene(2)">3. Follow-Gate</button>
+            <button class="btn-secondary" onclick="goDemoScene(3)">4. Link Delivered</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>How to Use Flow Yourself (100% Free)</h2>
+          <div class="rule-item">
+            <strong>Step 1: Create Your Rule</strong>
+            <div class="muted">Click <b>+ New Automation</b>, set your keyword (e.g. <code>LINK</code>), turn on <b>Follow-Gate</b>, and paste your resource URL.</div>
+          </div>
+          <div class="rule-item">
+            <strong>Step 2: Test in Live Simulator</strong>
+            <div class="muted">Use the <b>Dashboard &amp; Simulator</b> tab to test how non-followers vs. followers receive your DM before going live.</div>
+          </div>
+          <div class="rule-item">
+            <strong>Step 3: Connect Your Instagram (Free Meta App)</strong>
+            <div class="muted">Switch your Instagram to a free <b>Creator or Business</b> account. Create a free app on <code>developers.facebook.com</code>, add Instagram Webhooks using the URL in the <b>Meta Connect</b> tab, and paste your Access Token.</div>
+          </div>
+          <button class="btn" onclick="showTab('connect')">Open Meta Connect Setup →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CONNECT & PRICING -->
     <section id="tab-connect" class="hidden">
       <div class="grid-2">
         <div class="card">
@@ -295,13 +339,78 @@
     let state = { rules: [], logs: [], stats: {}, settings: {} };
 
     function showTab(name) {
-      ['dashboard', 'builder', 'connect'].forEach((t) => {
+      ['dashboard', 'builder', 'demo', 'connect'].forEach((t) => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
       });
       document.querySelectorAll('.tab').forEach((btn, i) => {
-        const map = ['dashboard', 'builder', 'connect'];
+        const map = ['dashboard', 'builder', 'demo', 'connect'];
         btn.classList.toggle('active', map[i] === name);
       });
+      if (name === 'demo') startDemoLoop();
+      else stopDemoLoop();
+    }
+
+    const DEMO_SCENES = [
+      {
+        caption: 'Scene 1/4: Creator posts an Instagram Reel: "Comment LINK for my free guide!"',
+        html: `<div class="bubble bot"><b>@your_brand (Reel):</b><br/>"Want my free 2026 Growth Checklist? Comment <code>LINK</code> below and I'll DM it to you! 🚀"</div>`
+      },
+      {
+        caption: 'Scene 2/4: A viewer comments "LINK" — Flow auto-replies publicly in under 2 seconds.',
+        html: `<div class="bubble user"><b>@rohan_99 commented:</b><br/>Send LINK please! 🔥</div>
+               <div class="bubble bot"><b>Flow Public Reply:</b><br/>Sent you the link in DM! Check your message requests 📩</div>`
+      },
+      {
+        caption: 'Scene 3/4: Follow-Gate checks if @rohan_99 follows you. They don’t yet — Flow asks them to follow!',
+        html: `<div class="bubble bot"><b>Flow Instagram DM:</b><br/>Hey @rohan_99! 👋 Thanks for commenting! Please follow our page first so I can unlock the link for you.<br/><span class="cta-pill">I Followed — Send Link</span></div>`
+      },
+      {
+        caption: 'Scene 4/4: @rohan_99 follows your account & taps "I Followed" — Flow delivers the link!',
+        html: `<div class="bubble user"><b>@rohan_99 tapped:</b><br/>I Followed — Send Link ✓</div>
+               <div class="bubble bot"><b>Flow Instagram DM:</b><br/>Awesome, thanks for following @rohan_99! 🎉 Here is your free guide:<br/><span class="cta-pill">Open Free Guide ↗</span></div>`
+      }
+    ];
+    let demoIdx = 0;
+    let demoTimer = null;
+
+    function renderDemoScene() {
+      const s = DEMO_SCENES[demoIdx];
+      document.getElementById('demoCaption').textContent = s.caption;
+      document.getElementById('demoStage').innerHTML = s.html;
+      document.getElementById('demoProgress').style.width = ((demoIdx + 1) / DEMO_SCENES.length) * 100 + '%';
+    }
+
+    function startDemoLoop() {
+      renderDemoScene();
+      if (demoTimer) clearInterval(demoTimer);
+      demoTimer = setInterval(() => {
+        demoIdx = (demoIdx + 1) % DEMO_SCENES.length;
+        renderDemoScene();
+      }, 3200);
+      document.getElementById('demoPlayBtn').textContent = 'Pause ❚❚';
+    }
+
+    function stopDemoLoop() {
+      if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+    }
+
+    function toggleDemo() {
+      if (demoTimer) {
+        stopDemoLoop();
+        document.getElementById('demoPlayBtn').textContent = 'Play ▶';
+      } else {
+        startDemoLoop();
+      }
+    }
+
+    function restartDemo() {
+      demoIdx = 0;
+      startDemoLoop();
+    }
+
+    function goDemoScene(i) {
+      demoIdx = i;
+      renderDemoScene();
     }
 
     async function loadState() {
