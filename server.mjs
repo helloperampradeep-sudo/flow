@@ -189,13 +189,17 @@ function renderTemplate(str, username) {
   return String(str || '').replaceAll('{{username}}', username);
 }
 
-async function sendInstagramGraphReply({ accessToken, commentId, recipientId, text }) {
+async function sendInstagramGraphReply({ accessToken, commentId, recipientId, igAccountId, text, isPrivateReply }) {
   if (!accessToken) return { ok: true, simulated: true };
   const host = String(accessToken).startsWith('IG') ? 'graph.instagram.com' : 'graph.facebook.com';
-  const endpoint = commentId
+  const endpoint = isPrivateReply
+    ? `https://${host}/v21.0/${encodeURIComponent(igAccountId || 'me')}/messages`
+    : commentId
     ? `https://${host}/v21.0/${encodeURIComponent(commentId)}/replies`
-    : `https://${host}/v21.0/me/messages`;
-  const payload = commentId
+    : `https://${host}/v21.0/${encodeURIComponent(igAccountId || 'me')}/messages`;
+  const payload = isPrivateReply
+    ? { recipient: { comment_id: commentId }, message: { text } }
+    : commentId
     ? { message: text }
     : { recipient: { id: recipientId }, message: { text } };
   const resp = await fetch(endpoint, {
@@ -206,8 +210,14 @@ async function sendInstagramGraphReply({ accessToken, commentId, recipientId, te
     },
     body: JSON.stringify(payload)
   });
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => '');
+    console.error('Meta API error:', endpoint, resp.status, errText);
+  }
   return { ok: resp.ok, status: resp.status, simulated: false };
 }
+
+const processedCommentIds = new Set();
 
 async function processAutomation(db, { username, commentText, isFollower, ruleId, commentId, senderId, mediaId }) {
   const cleanUser = username.startsWith('@') ? username : `@${username}`;
@@ -262,10 +272,13 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
         text: publicReply
       }).catch(() => {});
     }
-    if (senderId) {
+    if (commentId || senderId) {
       await sendInstagramGraphReply({
         accessToken: db.settings.igAccessToken,
+        commentId,
         recipientId: senderId,
+        igAccountId: db.settings.igBusinessAccountId,
+        isPrivateReply: Boolean(commentId),
         text: needsFollowGate ? dmText : `${dmText}\n\n${rule.ctaLabel}: ${rule.ctaUrl}`
       }).catch(() => {});
     }
@@ -311,6 +324,15 @@ const server = http.createServer(async (req, res) => {
         for (const change of entry.changes || []) {
           if (change.field === 'comments' && change.value) {
             const val = change.value;
+            // Skip duplicate webhook deliveries, reply comments, and our own account's replies
+            if (!val.id || processedCommentIds.has(val.id)) continue;
+            if (val.parent_id) continue;
+            const fromUser = (val.from?.username || '').toLowerCase();
+            if (db.settings.igUsername && fromUser === db.settings.igUsername.toLowerCase()) continue;
+            if (db.settings.igBusinessAccountId && String(val.from?.id) === String(db.settings.igBusinessAccountId)) continue;
+            processedCommentIds.add(val.id);
+            if (processedCommentIds.size > 500) processedCommentIds.clear();
+
             const out = await processAutomation(db, {
               username: val.from?.username || 'instagram_user',
               commentText: val.text || '',
