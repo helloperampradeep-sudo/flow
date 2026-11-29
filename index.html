@@ -1568,6 +1568,11 @@
       const statusEl = document.getElementById('mediaPickerStatus');
       const gridEl = document.getElementById('mediaGrid');
       if (!statusEl) return;
+      if (!currentUser) {
+        statusEl.innerHTML = 'Sign in &amp; connect Instagram first to see your posts. <a href="#" onclick="connectInstagramClick();return false;" style="color:var(--primary)">Sign in &amp; Connect →</a>';
+        gridEl.innerHTML = '';
+        return;
+      }
       statusEl.textContent = 'Loading your Instagram posts & Reels...';
       const res = await fetch('/api/instagram/media');
       const data = await res.json();

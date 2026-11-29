@@ -1396,12 +1396,11 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/instagram/media' && req.method === 'GET') {
     const db = loadDb();
     const user = getSessionUser(req, db);
-    const token = user
-      ? (user.igAccessToken || (user.role === 'admin' ? db.settings.igAccessToken : ''))
-      : db.settings.igAccessToken;
-    const igAccountId = user
-      ? (user.igBusinessAccountId || (user.role === 'admin' ? db.settings.igBusinessAccountId : ''))
-      : db.settings.igBusinessAccountId;
+    if (!user) {
+      return sendJson(res, 200, { connected: false, media: [] });
+    }
+    const token = user.igAccessToken || (user.role === 'admin' ? db.settings.igAccessToken : '');
+    const igAccountId = user.igBusinessAccountId || (user.role === 'admin' ? db.settings.igBusinessAccountId : '');
     if (!token) {
       return sendJson(res, 200, { connected: false, media: [] });
     }
