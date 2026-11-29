@@ -106,6 +106,15 @@ async function initDb() {
         if (!Array.isArray(dbCache.users) || !dbCache.users.length) {
           dbCache.users = structuredClone(DEFAULT_DB.users);
         }
+        // Keep admin account synced with current ADMIN_EMAIL / ADMIN_PASSWORD env vars
+        let adminUser = dbCache.users.find((u) => u.email === ADMIN_EMAIL);
+        if (!adminUser) {
+          adminUser = structuredClone(DEFAULT_DB.users[0]);
+          dbCache.users.unshift(adminUser);
+        }
+        adminUser.role = 'admin';
+        adminUser.passwordHash = hashPassword(ADMIN_PASSWORD);
+        saveDb(dbCache);
         console.log('Database: PostgreSQL connected & loaded.');
         return;
       }

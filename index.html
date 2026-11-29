@@ -281,6 +281,7 @@
         <h1 class="page-title" id="pageTitle">Home</h1>
         <div style="display:flex;align-items:center;gap:10px">
           <span id="userBadge" class="pill hidden"></span>
+          <button id="adminTopBtn" class="btn-ghost hidden" onclick="showTab('admin')">👑 Admin</button>
           <button id="authBtn" class="btn-ghost" onclick="openAuthModal()">Sign In / Free Account</button>
           <button id="logoutBtn" class="btn-ghost hidden" onclick="logout()">Logout</button>
           <button class="btn" onclick="showTab('builder')">+ New Automation</button>
@@ -820,6 +821,7 @@
       const authBtn = document.getElementById('authBtn');
       const logoutBtn = document.getElementById('logoutBtn');
       const adminTab = document.getElementById('adminTabBtn');
+      const adminTop = document.getElementById('adminTopBtn');
       const devBox = document.getElementById('ownerDevSettings');
       if (currentUser) {
         badge.textContent = `${currentUser.name}`;
@@ -828,12 +830,14 @@
         logoutBtn.classList.remove('hidden');
         const isAdmin = currentUser.role === 'admin';
         adminTab.classList.toggle('hidden', !isAdmin);
+        if (adminTop) adminTop.classList.toggle('hidden', !isAdmin);
         if (devBox) devBox.classList.toggle('hidden', !isAdmin);
       } else {
         badge.classList.add('hidden');
         authBtn.classList.remove('hidden');
         logoutBtn.classList.add('hidden');
         adminTab.classList.add('hidden');
+        if (adminTop) adminTop.classList.add('hidden');
         if (devBox) devBox.classList.add('hidden');
       }
       updatePlansUI();
