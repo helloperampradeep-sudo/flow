@@ -579,9 +579,9 @@ const server = http.createServer(async (req, res) => {
       const results = [];
       for (const entry of payload.entry || []) {
         const entryIgId = String(entry.id || '');
-        const matchedOwner = db.users.find(
-          (u) => u.igBusinessAccountId && String(u.igBusinessAccountId) === entryIgId
-        );
+        const matchedOwner = db.users
+          .filter((u) => u.igBusinessAccountId && u.igAccessToken && String(u.igBusinessAccountId) === entryIgId)
+          .sort((a, b) => new Date(b.igConnectedAt || 0) - new Date(a.igConnectedAt || 0))[0];
         const activeAccount = matchedOwner || db.settings;
 
         // Handle "I Followed — Send Link" button taps (messaging_postbacks)
@@ -793,9 +793,11 @@ const server = http.createServer(async (req, res) => {
     const db = loadDb();
     const user = getSessionUser(req, db);
     if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
+    user.igConnected = false;
     user.igAccessToken = '';
     user.igUsername = '';
     user.igBusinessAccountId = '';
+    user.igConnectedAt = '';
     if (user.role === 'admin') {
       db.settings.igAccessToken = '';
       db.settings.igUsername = '';
@@ -887,6 +889,7 @@ const server = http.createServer(async (req, res) => {
         user.igUsername = igUsername;
         user.igBusinessAccountId = igAccountId;
         user.igAccessToken = activeToken;
+        user.igConnectedAt = new Date().toISOString();
       }
       if (!user || user.role === 'admin') {
         db.settings.igAccessToken = activeToken;
