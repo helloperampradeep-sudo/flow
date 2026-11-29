@@ -863,6 +863,25 @@ const server = http.createServer(async (req, res) => {
         }
       } catch {}
 
+      // Unified Login fallback: read Instagram account ID from debug_token granular_scopes
+      if (!igAccountId && META_APP_ID && META_APP_SECRET) {
+        try {
+          const dbgResp = await fetch(
+            `https://graph.facebook.com/v21.0/debug_token?input_token=${encodeURIComponent(activeToken)}&access_token=${encodeURIComponent(META_APP_ID + '|' + META_APP_SECRET)}`
+          );
+          const dbgData = await dbgResp.json();
+          const igScope = (dbgData.data?.granular_scopes || []).find((s) => s.target_ids?.length);
+          if (igScope?.target_ids?.[0]) {
+            igAccountId = String(igScope.target_ids[0]);
+            const igInfoResp = await fetch(
+              `https://graph.facebook.com/v21.0/${encodeURIComponent(igAccountId)}?fields=id,username&access_token=${encodeURIComponent(activeToken)}`
+            );
+            const igInfo = await igInfoResp.json();
+            if (igInfo.username) igUsername = igInfo.username;
+          }
+        } catch {}
+      }
+
       if (user) {
         user.igConnected = true;
         user.igUsername = igUsername;
@@ -1467,6 +1486,36 @@ const server = http.createServer(async (req, res) => {
           }
         }
       } catch {}
+      // Fallback 3: Unified Login (Facebook Login for Business -> Instagram accounts via debug_token granular_scopes)
+      if (META_APP_ID && META_APP_SECRET) {
+        try {
+          const dbgResp = await fetch(
+            `https://graph.facebook.com/v21.0/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(META_APP_ID + '|' + META_APP_SECRET)}`
+          );
+          const dbgData = await dbgResp.json();
+          const igScope = (dbgData.data?.granular_scopes || []).find((s) => s.target_ids?.length);
+          if (igScope?.target_ids?.[0]) {
+            const foundIgId = String(igScope.target_ids[0]);
+            const igResp = await fetch(
+              `https://graph.facebook.com/v21.0/${encodeURIComponent(foundIgId)}?fields=id,username,media.limit(12){${fields}}&access_token=${encodeURIComponent(token)}`
+            );
+            const igData = await igResp.json();
+            if (igResp.ok && !igData.error) {
+              if (user) {
+                user.igBusinessAccountId = foundIgId;
+                if (igData.username) user.igUsername = igData.username;
+              }
+              if (!user || user.role === 'admin') {
+                db.settings.igBusinessAccountId = foundIgId;
+                if (igData.username) db.settings.igUsername = igData.username;
+              }
+              saveDb(db);
+              return sendJson(res, 200, { connected: true, media: igData.media?.data || [] });
+            }
+          }
+        } catch {}
+      }
+
       if (pagesData.error) {
         return sendJson(res, 200, { connected: true, media: [], error: pagesData.error.message });
       }

@@ -815,9 +815,15 @@
         <section id="tab-connect" class="hidden">
           <div class="grid-2">
             <div class="card">
-              <h2>Instagram Connection</h2>
-              <p class="muted">Connect your Instagram Professional account in 1 click to start automating comments &amp; DMs.</p>
-              <a href="#" class="btn" style="margin:6px 0 12px" onclick="connectInstagramClick();return false;">📸 Connect with Instagram (1-Click)</a>
+              <div class="row" style="margin-bottom:6px">
+                <h2 style="margin:0">Instagram Connection</h2>
+                <span id="connectIgBadge" class="pill">Not Connected</span>
+              </div>
+              <p class="muted">Connect your Instagram Professional account in 1 click to automate comments &amp; DMs.</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px">
+                <a href="#" id="connectIgMainBtn" class="btn" onclick="connectInstagramClick();return false;">📸 Connect with Instagram (1-Click)</a>
+                <button id="connectDisconnectBtn" class="btn-danger hidden" onclick="disconnectInstagram()">Disconnect IG</button>
+              </div>
               <div class="list-item" style="background:var(--subtle);border-color:#cbd5e1;margin-top:4px">
                 <b style="font-size:12px">Using a Personal Instagram account?</b>
                 <div class="muted" style="font-size:12px">Meta requires a free Creator/Business account. Switch in 30 seconds: <i>Instagram Settings → Account type and tools → Switch to professional account → Creator</i>.</div>
@@ -882,6 +888,10 @@
               <p id="ticketStatus" class="muted" style="margin-top:8px"></p>
             </div>
             <div class="card">
+              <h3 style="margin-top:0">💡 Quick Answers (Self-Help)</h3>
+              <details style="margin-bottom:8px;padding:8px 10px;background:var(--subtle);border-radius:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">How do I connect Instagram?</summary><p class="muted" style="margin:6px 0 0;font-size:12px">Click <b>Connect with Instagram</b>, log in, and tick your Facebook Page + Instagram account in the Meta popup.</p></details>
+              <details style="margin-bottom:8px;padding:8px 10px;background:var(--subtle);border-radius:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Posts not showing in Specific Post?</summary><p class="muted" style="margin:6px 0 0;font-size:12px">Go to <b>Plans &amp; Connect → Disconnect IG</b>, reconnect, and click <b>Edit Access</b> in Meta to select your Page &amp; IG account.</p></details>
+              <details style="margin-bottom:14px;padding:8px 10px;background:var(--subtle);border-radius:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">How do I test without posting?</summary><p class="muted" style="margin:6px 0 0;font-size:12px">Open <b>Test Simulator</b>, type a keyword like <code>LINK</code>, and preview the exact Public Reply, Follow-Gate &amp; DM.</p></details>
               <div class="row" style="margin-bottom:12px">
                 <h2 style="margin:0">Your Tickets</h2>
                 <button class="btn-ghost" onclick="showTab('demo')">▶ Watch Demo</button>
@@ -1340,12 +1350,18 @@
         igStat.textContent = handle;
         heroBtn.textContent = '✓ Instagram Connected';
         document.getElementById('disconnectIgBtn')?.classList.remove('hidden');
+        document.getElementById('connectDisconnectBtn')?.classList.remove('hidden');
+        const cb = document.getElementById('connectIgBadge');
+        if (cb) { cb.textContent = handle; cb.classList.add('live'); }
       } else {
         badge.textContent = 'Not Connected';
         badge.classList.remove('live');
         igStat.textContent = 'Not Connected';
         heroBtn.textContent = '📸 Connect with Instagram';
         document.getElementById('disconnectIgBtn')?.classList.add('hidden');
+        document.getElementById('connectDisconnectBtn')?.classList.add('hidden');
+        const cb = document.getElementById('connectIgBadge');
+        if (cb) { cb.textContent = 'Not Connected'; cb.classList.remove('live'); }
       }
 
       document.getElementById('webhookUrl').value = window.location.origin + '/api/webhook/instagram';
