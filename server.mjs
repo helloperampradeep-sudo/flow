@@ -152,6 +152,9 @@ async function initDb() {
         }
         adminUser.role = 'admin';
         adminUser.passwordHash = hashPassword(ADMIN_PASSWORD);
+        if (Array.isArray(dbCache.rules)) {
+          dbCache.rules.forEach((r) => { if (!r.userId) r.userId = adminUser.id; });
+        }
         saveDb(dbCache);
         console.log('Database: PostgreSQL connected & loaded.');
         return;
@@ -413,7 +416,7 @@ async function generateSalesBotReply({ apiKey, businessBrief, customerMessage, u
   return `Hey ${username}! 👋 Thanks for reaching out! ${summary}. Feel free to ask any question or drop your WhatsApp/Email so our team can assist you right away!`;
 }
 
-async function processAutomation(db, { username, commentText, isFollower, ruleId, commentId, senderId, mediaId, targetUserId, targetAccount, triggerType = 'comment' }) {
+async function processAutomation(db, { username, commentText, isFollower, ruleId, commentId, senderId, mediaId, targetUserId, targetAccount, triggerType = 'comment', isSimulation = false }) {
   const cleanUser = username.startsWith('@') ? username : `@${username}`;
   const features = db.settings.features || {};
 
@@ -497,7 +500,9 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
     }
   }
 
-  rule.triggersCount += 1;
+  if (!isSimulation) {
+    rule.triggersCount += 1;
+  }
   const replies = rule.publicReplies?.length ? rule.publicReplies : ['Sent you a DM!'];
   const publicReply = rule.publicReplyEnabled
     ? replies[Math.floor(Math.random() * replies.length)]
@@ -526,10 +531,9 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
     dmText += '\n\n⚡ Sent via Flow (flow.hancreative.in)';
   }
 
-  rule.dmsSentCount += 1;
-  if (owner) owner.dmsThisMonth = (owner.dmsThisMonth || 0) + 1;
-  if (!needsFollowGate && rule.followGateEnabled) {
-    rule.followsGainedCount += 1;
+  if (!isSimulation) {
+    rule.dmsSentCount += 1;
+    if (owner) owner.dmsThisMonth = (owner.dmsThisMonth || 0) + 1;
   }
 
   const logEntry = {
@@ -1780,7 +1784,8 @@ const server = http.createServer(async (req, res) => {
         commentText: String(body.commentText || ''),
         isFollower: Boolean(body.isFollower),
         ruleId: body.ruleId || undefined,
-        targetUserId: user?.id || undefined
+        targetUserId: user?.id || undefined,
+        isSimulation: true
       });
       return sendJson(res, 200, result);
     } catch (err) {
