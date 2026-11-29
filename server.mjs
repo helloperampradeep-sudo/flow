@@ -617,6 +617,48 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true });
   }
 
+  // Self-service Password Reset (Email + registered WhatsApp/Phone verification)
+  if (pathname === '/api/auth/reset-password' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      const phone = String(body.phone || '').replace(/\D/g, '');
+      const newPassword = String(body.newPassword || '');
+      if (!email || !phone || newPassword.length < 4) {
+        return sendJson(res, 400, { error: 'Enter email, registered WhatsApp number, and new password (min 4 chars).' });
+      }
+      const db = loadDb();
+      const user = db.users.find((u) => u.email === email);
+      const savedPhone = String(user?.phone || '').replace(/\D/g, '');
+      if (!user || !savedPhone || (savedPhone !== phone && !savedPhone.endsWith(phone.slice(-10)))) {
+        return sendJson(res, 400, { error: 'Email or WhatsApp number did not match. Contact support via Help.' });
+      }
+      user.passwordHash = hashPassword(newPassword);
+      saveDb(db);
+      return sendJson(res, 200, { ok: true });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname.startsWith('/api/admin/users/') && pathname.endsWith('/reset-password') && req.method === 'POST') {
+    try {
+      const db = loadDb();
+      const admin = getSessionUser(req, db);
+      if (!admin || admin.role !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+      const userId = pathname.split('/')[4];
+      const body = await readBody(req);
+      const newPassword = String(body.newPassword || 'Flow1234');
+      const target = db.users.find((u) => u.id === userId);
+      if (!target) return sendJson(res, 404, { error: 'User not found.' });
+      target.passwordHash = hashPassword(newPassword);
+      saveDb(db);
+      return sendJson(res, 200, { ok: true, tempPassword: newPassword });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
   // 1-Click Instagram Connect (Meta Unified Login / Facebook Login for Business)
   if (pathname === '/api/auth/instagram' && req.method === 'GET') {
     if (IG_LOGIN_URL) {

@@ -646,19 +646,25 @@
       <div class="seg" style="margin-bottom:12px">
         <button class="seg-btn active" id="modeLoginBtn" onclick="setAuthMode('login')">Sign In</button>
         <button class="seg-btn" id="modeRegBtn" onclick="setAuthMode('register')">Create Free Account</button>
+        <button class="seg-btn" id="modeResetBtn" onclick="setAuthMode('reset')">Reset</button>
       </div>
       <div id="authNameWrap" class="hidden">
         <label>Your Name</label>
         <input id="authName" placeholder="e.g. Pradeep" />
-        <label>WhatsApp / Mobile Number (for account alerts)</label>
+      </div>
+      <div id="authPhoneWrap" class="hidden">
+        <label>WhatsApp / Mobile Number</label>
         <input id="authPhone" type="tel" placeholder="e.g. +91 9876543210" />
       </div>
       <label>Email</label>
       <input id="authEmail" type="email" placeholder="you@example.com" />
-      <label>Password</label>
+      <label id="authPassLabel">Password</label>
       <input id="authPassword" type="password" placeholder="••••••" />
       <p id="authError" style="color:var(--danger);font-size:12px;margin:8px 0 0"></p>
       <button class="btn" style="width:100%;justify-content:center;margin-top:14px" onclick="submitAuth()">Continue</button>
+      <div style="text-align:center;margin-top:10px">
+        <a href="#" onclick="setAuthMode('reset');return false;" style="font-size:12px;color:var(--primary);text-decoration:none">Forgot password? Reset with WhatsApp number</a>
+      </div>
     </div>
   </div>
 
@@ -707,10 +713,14 @@
     }
     function setAuthMode(mode) {
       authMode = mode;
-      document.getElementById('authTitle').textContent = mode === 'login' ? 'Sign In to Flow' : 'Create Free Account';
-      document.getElementById('authNameWrap').classList.toggle('hidden', mode === 'login');
+      document.getElementById('authTitle').textContent =
+        mode === 'login' ? 'Sign In to Flow' : mode === 'register' ? 'Create Free Account' : 'Reset Password';
+      document.getElementById('authNameWrap').classList.toggle('hidden', mode !== 'register');
+      document.getElementById('authPhoneWrap').classList.toggle('hidden', mode === 'login');
+      document.getElementById('authPassLabel').textContent = mode === 'reset' ? 'New Password' : 'Password';
       document.getElementById('modeLoginBtn').classList.toggle('active', mode === 'login');
-      document.getElementById('modeRegBtn').classList.toggle('active', mode !== 'login');
+      document.getElementById('modeRegBtn').classList.toggle('active', mode === 'register');
+      document.getElementById('modeResetBtn').classList.toggle('active', mode === 'reset');
       document.getElementById('authError').textContent = '';
     }
 
@@ -719,6 +729,19 @@
       const password = document.getElementById('authPassword').value;
       const name = document.getElementById('authName').value;
       const phone = document.getElementById('authPhone').value;
+      if (authMode === 'reset') {
+        const rRes = await fetch('/api/auth/reset-password', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, phone, newPassword: password })
+        });
+        const rData = await rRes.json();
+        if (!rRes.ok) { document.getElementById('authError').textContent = rData.error || 'Reset failed'; return; }
+        setAuthMode('login');
+        document.getElementById('authError').style.color = 'var(--green)';
+        document.getElementById('authError').textContent = 'Password updated ✓ Please sign in now.';
+        return;
+      }
+      document.getElementById('authError').style.color = 'var(--danger)';
       const url = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
       const res = await fetch(url, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1217,6 +1240,7 @@
             <button class="btn-ghost" onclick="setUserPlan('${u.id}','owner_free')">Owner Free (₹0)</button>
             <button class="btn-ghost" onclick="setUserPlan('${u.id}','pro')">Pro 30d (₹499)</button>
             <button class="btn-ghost" onclick="setUserPlan('${u.id}','agency')">Agency 30d (₹1,999)</button>
+            <button class="btn-ghost" onclick="adminResetPw('${u.id}')">Reset PW</button>
           </div>
         </div>`;
       }).join('');
@@ -1242,6 +1266,14 @@
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan })
       });
       await loadAdminOverview();
+    }
+
+    async function adminResetPw(userId) {
+      const res = await fetch('/api/admin/users/' + userId + '/reset-password', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ newPassword: 'Flow1234' })
+      });
+      const data = await res.json();
+      if (res.ok) alert('Password reset to: ' + data.tempPassword);
     }
 
     const DEMO_SCENES = [
