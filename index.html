@@ -199,16 +199,30 @@
 
     /* Realistic Instagram Phone Mockup */
     .phone {
-      background: #0f172a; color: #f8fafc; border-radius: 26px;
-      padding: 18px 14px; min-height: 390px; display: flex; flex-direction: column; gap: 10px;
-      border: 6px solid #1e293b; box-shadow: 0 12px 30px rgba(15,23,42,0.16);
+      background: #000000; color: #f8fafc; border-radius: 28px;
+      padding: 14px; min-height: 410px; display: flex; flex-direction: column; gap: 10px;
+      border: 6px solid #1e293b; box-shadow: 0 14px 34px rgba(15,23,42,0.22);
     }
-    .bubble { max-width: 86%; padding: 10px 13px; border-radius: 14px; font-size: 13px; }
-    .bubble.user { align-self: flex-end; background: #4f46e5; color: #fff; }
-    .bubble.bot { align-self: flex-start; background: #1e293b; border: 1px solid #334155; color: #f8fafc; }
+    .ig-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 10px; border-bottom: 1px solid #262626; font-size: 12px; font-weight: 700;
+    }
+    .ig-avatar {
+      width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center;
+      background: linear-gradient(135deg,#f59e0b,#ec4899,#4f46e5); font-size: 11px; color: #fff;
+    }
+    .ig-comment-card {
+      background: #121212; border: 1px solid #262626; border-radius: 12px; padding: 10px; font-size: 12px;
+    }
+    .ig-divider {
+      text-align: center; font-size: 10px; color: #737373; letter-spacing: 0.06em; text-transform: uppercase; margin: 2px 0;
+    }
+    .bubble { max-width: 86%; padding: 10px 13px; border-radius: 18px; font-size: 12.5px; line-height: 1.4; }
+    .bubble.user { align-self: flex-end; background: #3797f0; color: #fff; border-bottom-right-radius: 4px; }
+    .bubble.bot { align-self: flex-start; background: #262626; border: 1px solid #363636; color: #f8fafc; border-bottom-left-radius: 4px; }
     .cta-pill {
-      display: inline-block; margin-top: 8px; background: #fff; color: #0f172a;
-      padding: 6px 12px; border-radius: 8px; font-weight: 700; font-size: 12px; text-decoration: none;
+      display: block; text-align: center; margin-top: 8px; background: #ffffff; color: #0f172a;
+      padding: 7px 12px; border-radius: 8px; font-weight: 700; font-size: 12px; text-decoration: none;
     }
 
     /* Animated Demo Stage */
@@ -487,6 +501,14 @@
             </div>
           </div>
 
+          <div class="card" style="margin-bottom:22px;background:linear-gradient(135deg,#f8fafc,#eef2ff);border-color:#c7d2fe">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;text-align:center">
+              <div><strong style="color:var(--primary)">Official Meta API</strong><div class="muted" style="font-size:12px">Zero-ban hourly DM safety caps</div></div>
+              <div><strong style="color:var(--primary)">30-Second Setup</strong><div class="muted" style="font-size:12px">Ready templates + live preview</div></div>
+              <div><strong style="color:var(--primary)">Start Free (₹0/mo)</strong><div class="muted" style="font-size:12px">100 DMs/mo free, upgrade anytime</div></div>
+            </div>
+          </div>
+
           <div class="card" id="homeActiveFlowsCard">
             <div class="row" style="margin-bottom:12px">
               <div>
@@ -678,6 +700,7 @@
                   <div style="flex:1">
                     <label>Destination URL</label>
                     <input id="ruleCtaUrl" value="https://hancreative.in" oninput="updateBuilderPreview()" />
+                    <div class="muted" style="font-size:11px;margin-top:3px">Paste any website, PDF, WhatsApp, or Google Calendar / Cal.com booking link.</div>
                   </div>
                 </div>
 
@@ -730,9 +753,9 @@
               <p class="muted">Simulate a viewer commenting on your Reel to test your Follow-Gate &amp; DM reply.</p>
               <label>Test Channel</label>
               <select id="simTriggerType">
-                <option value="comment">💬 Post / Reel Comment</option>
-                <option value="dm">🤖 Inbound DM / AI Sales Bot</option>
-                <option value="story">📖 Story Reply</option>
+                <option value="comment">Post / Reel Comment</option>
+                <option value="dm">Inbound DM Auto-Reply</option>
+                <option value="story">Story Reply</option>
               </select>
               <label>Instagram Username</label>
               <input id="simUser" value="@rohan_99" />
@@ -865,10 +888,14 @@
               <p id="ticketStatus" class="muted" style="margin-top:8px"></p>
             </div>
             <div class="card">
-              <h3 style="margin-top:0">💡 Quick Answers (Self-Help)</h3>
-              <details style="margin-bottom:8px;padding:8px 10px;background:var(--subtle);border-radius:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">How do I connect Instagram?</summary><p class="muted" style="margin:6px 0 0;font-size:12px">Click <b>Connect with Instagram</b>, log in, and tick your Facebook Page + Instagram account in the Meta popup.</p></details>
-              <details style="margin-bottom:8px;padding:8px 10px;background:var(--subtle);border-radius:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Posts not showing in Specific Post?</summary><p class="muted" style="margin:6px 0 0;font-size:12px">Go to <b>Plans &amp; Connect → Disconnect IG</b>, reconnect, and click <b>Edit Access</b> in Meta to select your Page &amp; IG account.</p></details>
-              <details style="margin-bottom:14px;padding:8px 10px;background:var(--subtle);border-radius:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">How do I test without posting?</summary><p class="muted" style="margin:6px 0 0;font-size:12px">Open <b>Test Simulator</b>, type a keyword like <code>LINK</code>, and preview the exact Public Reply, Follow-Gate &amp; DM.</p></details>
+              <h3 style="margin-top:0">Quick Answers &amp; Setup Guide</h3>
+              <details style="margin-bottom:8px;padding:10px 12px;background:var(--subtle);border-radius:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">1. How do I connect my Instagram step-by-step?</summary><p class="muted" style="margin:6px 0 0;font-size:12px">1) Switch your Instagram to a free <b>Professional (Creator or Business)</b> account in Instagram Settings.<br/>2) Link it to any Facebook Page (Settings → Linked Accounts).<br/>3) Click <b>Connect Instagram (via Facebook)</b>, log in, and tick your Page + Instagram account. Done!</p></details>
+              <details style="margin-bottom:8px;padding:10px 12px;background:var(--subtle);border-radius:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">2. Why does clicking Connect open Facebook?</summary><p class="muted" style="margin:6px 0 0;font-size:12px">Meta's official Instagram Automation API (used by Flow and ManyChat) authenticates through Facebook Login to securely verify your Page &amp; Instagram permissions.</p></details>
+              <details style="margin-bottom:8px;padding:10px 12px;background:var(--subtle);border-radius:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">3. Why aren't my posts/Reels showing in Specific Post?</summary><p class="muted" style="margin:6px 0 0;font-size:12px">Go to <b>Plans &amp; Connect → Disconnect IG</b>, click <b>Connect Instagram</b> again, tap <b>Edit Access</b> in the Meta popup, and make sure your Facebook Page &amp; Instagram account are both ticked.</p></details>
+              <details style="margin-bottom:8px;padding:10px 12px;background:var(--subtle);border-radius:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">4. How does Follow-Gate grow my followers?</summary><p class="muted" style="margin:6px 0 0;font-size:12px">When enabled, non-followers receive a friendly DM with <b>Visit Profile</b> and <b>I Followed — Send Link</b> buttons. Once they follow and tap the button, Flow verifies via Meta and unlocks your link/PDF!</p></details>
+              <details style="margin-bottom:8px;padding:10px 12px;background:var(--subtle);border-radius:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">5. How does Call Booking work?</summary><p class="muted" style="margin:6px 0 0;font-size:12px">Pick the <b>Call Booking</b> template and paste your free <b>Google Calendar Appointment Schedule</b>, <b>Cal.com</b>, or <b>Calendly</b> link as the Destination URL. When a viewer comments <code>BOOK</code>, Flow DMs your booking link — Google Calendar automatically blocks slots and sends Google Meet + email invites!</p></details>
+              <details style="margin-bottom:8px;padding:10px 12px;background:var(--subtle);border-radius:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">6. Why don't active Stories show in Story Reply?</summary><p class="muted" style="margin:6px 0 0;font-size:12px">Meta's API automatically sends all replies and mentions from <b>every</b> active 24-hour Story to Flow — no post selection needed.</p></details>
+              <details style="margin-bottom:14px;padding:10px 12px;background:var(--subtle);border-radius:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">7. Is my Instagram safe from bans? Can I test first?</summary><p class="muted" style="margin:6px 0 0;font-size:12px">Yes! Flow uses official Meta APIs with built-in Anti-Ban delays and hourly DM caps. Use <b>Test Simulator</b> anytime to preview your replies safely before going live.</p></details>
               <div class="row" style="margin-bottom:12px">
                 <h2 style="margin:0">Your Tickets</h2>
                 <button class="btn-ghost" onclick="showTab('demo')">▶ Watch Demo</button>
@@ -1592,25 +1619,48 @@
       updateBuilderPreview();
     }
 
+    function renderIgPhoneHtml({ triggerType, igAccount, viewerUser, viewerText, publicReply, followGate, nonFollowerText, dmText, ctaLabel, ctaUrl, isSim }) {
+      const acct = escapeHtml(igAccount || 'your_brand');
+      const vUser = escapeHtml(viewerUser || '@rohan_99');
+      const head = `<div class="ig-head"><div style="display:flex;align-items:center;gap:8px"><span>←</span><span class="ig-avatar">${acct.replace('@','').slice(0,1).toUpperCase()}</span><span>${acct}</span></div><span style="color:#737373;font-weight:500">Instagram</span></div>`;
+      const commentBlock = (triggerType === 'comment')
+        ? `<div class="ig-comment-card"><div><b>${vUser}</b> <span style="color:#e5e5e5">${escapeHtml(viewerText)}</span></div>${publicReply ? `<div style="margin:6px 0 0 14px;padding-left:8px;border-left:2px solid #374151;color:#a3a3a3"><b>${acct}</b> ${escapeHtml(publicReply)} <span style="float:right;color:#ec4899">♥</span></div>` : ''}</div><div class="ig-divider">Instagram Direct DM</div>`
+        : (triggerType === 'story'
+          ? `<div class="ig-divider">Replied to your Story</div><div class="bubble user"><b>${vUser}</b><br/>${escapeHtml(viewerText)}</div>`
+          : `<div class="bubble user"><b>${vUser}</b><br/>${escapeHtml(viewerText)}</div>`);
+      const fgBlock = followGate
+        ? `<div class="bubble bot">${escapeHtml(nonFollowerText)}<span class="cta-pill" style="background:#3797f0;color:#fff" ${isSim ? 'onclick="simulateFollowAndRetry()" style="background:#3797f0;color:#fff;cursor:pointer"' : ''}>I Followed — Send Link</span></div>`
+        : '';
+      const dmBlock = dmText
+        ? `<div class="bubble bot">${escapeHtml(dmText)}${ctaUrl ? `<a class="cta-pill" href="${escapeHtml(ctaUrl)}" target="_blank">${escapeHtml(ctaLabel || 'Open Link')} ↗</a>` : `<span class="cta-pill">${escapeHtml(ctaLabel || 'Open Link')} ↗</span>`}</div>`
+        : '';
+      return head + commentBlock + fgBlock + dmBlock;
+    }
+
     function updateBuilderPreview() {
       const box = document.getElementById('builderPhonePreview');
       if (!box) return;
       const kw = (document.getElementById('ruleKeywords').value || 'LINK').split(',')[0].trim() || 'LINK';
       const pubReply = document.getElementById('rulePublicReply').value || 'Sent you a DM!';
       const fg = document.getElementById('ruleFollowGate').checked;
-      const nonFg = (document.getElementById('ruleNonFollower').value || '').replaceAll('{{username}}', '@user');
-      const dm = (document.getElementById('ruleDm').value || '').replaceAll('{{username}}', '@user');
+      const nonFg = (document.getElementById('ruleNonFollower').value || '').replaceAll('{{username}}', '@rohan_99');
+      const dm = (document.getElementById('ruleDm').value || '').replaceAll('{{username}}', '@rohan_99');
       const cta = document.getElementById('ruleCtaLabel').value || 'Open Link';
-      const isComment = selectedTriggerType === 'comment';
-      const userLabel = selectedTriggerType === 'dm' ? '@user DMed:' : selectedTriggerType === 'story' ? '@user replied to Story:' : '@user commented:';
-      const sampleText = kw === '*' ? 'Hi, tell me about your service!' : `Send ${kw} please!`;
+      const ctaUrl = document.getElementById('ruleCtaUrl')?.value || '';
+      const sampleText = kw === '*' ? 'Hey, send details please!' : `Send ${kw} please!`;
       document.getElementById('previewPostLabel').textContent = 'Trigger: ' + selectedPostTitle;
-      box.innerHTML = `
-        <div class="bubble user"><b>${userLabel}</b><br/>${escapeHtml(sampleText)}</div>
-        ${isComment ? `<div class="bubble bot"><b>Public Reply:</b><br/>${escapeHtml(pubReply)}</div>` : ''}
-        ${fg ? `<div class="bubble bot"><b>Follow-Gate DM:</b><br/>${escapeHtml(nonFg)}<div><span class="cta-pill">I Followed — Send Link</span></div></div>` : ''}
-        <div class="bubble bot"><b>Final DM:</b><br/>${escapeHtml(dm)}<div><span class="cta-pill">${escapeHtml(cta)} ↗</span></div></div>
-      `;
+      box.innerHTML = renderIgPhoneHtml({
+        triggerType: selectedTriggerType,
+        igAccount: state.settings?.igUsername ? '@' + state.settings.igUsername : '@your_brand',
+        viewerUser: '@rohan_99',
+        viewerText: sampleText,
+        publicReply: pubReply,
+        followGate: fg,
+        nonFollowerText: nonFg,
+        dmText: dm,
+        ctaLabel: cta,
+        ctaUrl: ctaUrl
+      });
     }
 
     let editingRuleId = null;
@@ -1727,16 +1777,29 @@
       const data = await res.json();
       const phone = document.getElementById('phonePreview');
       if (!data.matched) {
-        phone.innerHTML = `<div class="bubble user">${escapeHtml(username)}: ${escapeHtml(commentText)}</div>
-          <div class="bubble bot">No active rule matched. Create an automation first!</div>`;
+        phone.innerHTML = renderIgPhoneHtml({
+          triggerType,
+          igAccount: state.settings?.igUsername ? '@' + state.settings.igUsername : '@your_brand',
+          viewerUser: username,
+          viewerText: commentText,
+          dmText: 'No active rule matched this keyword yet. Create a Flow first!'
+        });
       } else {
         const l = data.log;
-        phone.innerHTML = `
-          <div class="bubble user"><b>${escapeHtml(l.username)}:</b><br/>${escapeHtml(l.commentText)}</div>
-          ${l.publicReply ? `<div class="bubble bot"><b>Public Reply:</b><br/>${escapeHtml(l.publicReply)}</div>` : ''}
-          <div class="bubble bot"><b>Instagram DM:</b><br/>${escapeHtml(l.dmSent)}
-            ${l.ctaUrl ? `<div><a class="cta-pill" href="${escapeHtml(l.ctaUrl)}" target="_blank">${escapeHtml(l.ctaLabel)} ↗</a></div>` : `<div><button class="cta-pill" style="border:none;cursor:pointer" onclick="simulateFollowAndRetry()">${escapeHtml(l.ctaLabel)}</button></div>`}
-          </div>`;
+        const isFg = l.status === 'follow_gate_sent';
+        phone.innerHTML = renderIgPhoneHtml({
+          triggerType,
+          igAccount: state.settings?.igUsername ? '@' + state.settings.igUsername : '@your_brand',
+          viewerUser: l.username,
+          viewerText: l.commentText,
+          publicReply: l.publicReply,
+          followGate: isFg,
+          nonFollowerText: isFg ? l.dmSent : '',
+          dmText: isFg ? '' : l.dmSent,
+          ctaLabel: l.ctaLabel,
+          ctaUrl: l.ctaUrl,
+          isSim: true
+        });
       }
       await loadState();
     }
