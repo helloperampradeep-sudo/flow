@@ -822,7 +822,7 @@ const server = http.createServer(async (req, res) => {
       return res.end(`<!DOCTYPE html><html><body style="font-family:system-ui;max-width:560px;margin:60px auto;padding:20px"><h2>1-Click Instagram Connect Not Configured Yet</h2><p>As the Flow owner, add <code>IG_LOGIN_URL</code> (or <code>META_APP_ID</code> &amp; <code>META_APP_SECRET</code>) in Render &rarr; Environment Variables once.</p><a href="/">Back to Flow</a></body></html>`);
     }
     const redirectUri = `${APP_BASE_URL}/api/auth/instagram/callback`;
-    const scope = 'instagram_basic,instagram_manage_comments,instagram_manage_messages,pages_show_list';
+    const scope = 'instagram_basic,instagram_manage_comments,instagram_manage_messages,pages_show_list,pages_read_engagement';
     const oauthUrl = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(META_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`;
     res.writeHead(302, { Location: oauthUrl });
     return res.end();
@@ -851,13 +851,14 @@ const server = http.createServer(async (req, res) => {
 
       try {
         const pagesResp = await fetch(
-          `https://graph.facebook.com/v21.0/me/accounts?fields=name,access_token,instagram_business_account{id,username}&access_token=${encodeURIComponent(tokenData.access_token)}`
+          `https://graph.facebook.com/v21.0/me/accounts?fields=name,access_token,instagram_business_account{id,username},connected_instagram_account{id,username}&access_token=${encodeURIComponent(tokenData.access_token)}`
         );
         const pagesData = await pagesResp.json();
-        const linkedPage = (pagesData.data || []).find((p) => p.instagram_business_account);
-        if (linkedPage) {
-          igAccountId = linkedPage.instagram_business_account.id;
-          igUsername = linkedPage.instagram_business_account.username || '';
+        const linkedPage = (pagesData.data || []).find((p) => p.instagram_business_account || p.connected_instagram_account);
+        const igObj = linkedPage?.instagram_business_account || linkedPage?.connected_instagram_account;
+        if (linkedPage && igObj) {
+          igAccountId = igObj.id;
+          igUsername = igObj.username || '';
           if (linkedPage.access_token) activeToken = linkedPage.access_token;
         }
       } catch {}
@@ -865,12 +866,15 @@ const server = http.createServer(async (req, res) => {
       if (user) {
         user.igConnected = true;
         user.igUsername = igUsername;
+        user.igBusinessAccountId = igAccountId;
         user.igAccessToken = activeToken;
       }
-      db.settings.igAccessToken = activeToken;
-      db.settings.igBusinessAccountId = igAccountId;
-      db.settings.igUsername = igUsername;
-      db.settings.mode = 'live';
+      if (!user || user.role === 'admin') {
+        db.settings.igAccessToken = activeToken;
+        db.settings.igBusinessAccountId = igAccountId;
+        db.settings.igUsername = igUsername;
+        db.settings.mode = 'live';
+      }
       saveDb(db);
       res.writeHead(302, { Location: igUsername ? `/?ig_connected=${encodeURIComponent(igUsername)}` : '/?ig_connected=1' });
       return res.end();
@@ -1420,6 +1424,25 @@ const server = http.createServer(async (req, res) => {
         saveDb(db);
         return sendJson(res, 200, { connected: true, media: ig.media?.data || [] });
       }
+
+      // Fallback: if stored token is a Page Access Token, query /me directly for linked IG
+      const pageMeResp = await fetch(
+        `https://graph.facebook.com/v21.0/me?fields=id,name,instagram_business_account{id,username,media.limit(12){${fields}}},connected_instagram_account{id,username,media.limit(12){${fields}}}&access_token=${encodeURIComponent(token)}`
+      );
+      const pageMeData = await pageMeResp.json();
+      const pageIg = pageMeData.instagram_business_account || pageMeData.connected_instagram_account;
+      if (pageIg) {
+        if (user) {
+          user.igBusinessAccountId = pageIg.id;
+          if (pageIg.username) user.igUsername = pageIg.username;
+        }
+        if (!user || user.role === 'admin') {
+          db.settings.igBusinessAccountId = pageIg.id;
+          if (pageIg.username) db.settings.igUsername = pageIg.username;
+        }
+        saveDb(db);
+        return sendJson(res, 200, { connected: true, media: pageIg.media?.data || [] });
+      }
       if (pagesData.error) {
         return sendJson(res, 200, { connected: true, media: [], error: pagesData.error.message });
       }
@@ -1574,11 +1597,13 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const db = loadDb();
+      const user = getSessionUser(req, db);
       const result = await processAutomation(db, {
         username: String(body.username || '@demo_user'),
         commentText: String(body.commentText || ''),
         isFollower: Boolean(body.isFollower),
-        ruleId: body.ruleId || undefined
+        ruleId: body.ruleId || undefined,
+        targetUserId: user?.id || undefined
       });
       return sendJson(res, 200, result);
     } catch (err) {
@@ -1591,28 +1616,29 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const db = loadDb();
       const user = getSessionUser(req, db);
-      const nextIgId = body.igBusinessAccountId ?? db.settings.igBusinessAccountId;
-      const nextToken =
-        body.igAccessToken && body.igAccessToken !== '••••••••'
-          ? body.igAccessToken
-          : db.settings.igAccessToken;
-      if (user) {
-        user.igBusinessAccountId = nextIgId;
-        if (body.igAccessToken && body.igAccessToken !== '••••••••') {
-          user.igAccessToken = body.igAccessToken;
-        }
-        user.igConnected = Boolean(user.igAccessToken);
+      if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
+      const nextIgId = body.igBusinessAccountId ?? user.igBusinessAccountId ?? '';
+      user.igBusinessAccountId = nextIgId;
+      if (body.igAccessToken && body.igAccessToken !== '••••••••') {
+        user.igAccessToken = body.igAccessToken;
       }
-      db.settings = {
-        ...db.settings,
-        verifyToken: body.verifyToken ?? db.settings.verifyToken,
-        igBusinessAccountId: nextIgId,
-        igAccessToken: nextToken,
-        demoVideoUrl: body.demoVideoUrl ?? db.settings.demoVideoUrl ?? '',
-        mode: nextToken ? 'live' : 'simulation'
-      };
+      user.igConnected = Boolean(user.igAccessToken);
+      if (user.role === 'admin') {
+        const nextToken =
+          body.igAccessToken && body.igAccessToken !== '••••••••'
+            ? body.igAccessToken
+            : db.settings.igAccessToken;
+        db.settings = {
+          ...db.settings,
+          verifyToken: body.verifyToken ?? db.settings.verifyToken,
+          igBusinessAccountId: body.igBusinessAccountId ?? db.settings.igBusinessAccountId,
+          igAccessToken: nextToken,
+          demoVideoUrl: body.demoVideoUrl ?? db.settings.demoVideoUrl ?? '',
+          mode: nextToken ? 'live' : 'simulation'
+        };
+      }
       saveDb(db);
-      return sendJson(res, 200, { ok: true, mode: db.settings.mode });
+      return sendJson(res, 200, { ok: true, mode: user.igAccessToken ? 'live' : 'simulation' });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
     }
