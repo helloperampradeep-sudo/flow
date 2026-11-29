@@ -134,6 +134,12 @@ async function initDb() {
       const res = await pgPool.query("SELECT data FROM flow_store WHERE id = 'main'");
       if (res.rows.length && res.rows[0].data) {
         dbCache = res.rows[0].data;
+        dbCache.settings = {
+          ...structuredClone(DEFAULT_DB.settings),
+          ...(dbCache.settings || {}),
+          features: { ...DEFAULT_DB.settings.features, ...(dbCache.settings?.features || {}) },
+          uiTexts: { ...(dbCache.settings?.uiTexts || {}) }
+        };
         if (!Array.isArray(dbCache.users) || !dbCache.users.length) {
           dbCache.users = structuredClone(DEFAULT_DB.users);
         }
@@ -1489,6 +1495,7 @@ const server = http.createServer(async (req, res) => {
           }
         }
       } catch {}
+      let diagInfo = [];
       // Fallback 3: Unified Login (Facebook Login for Business -> Instagram accounts via debug_token granular_scopes)
       if (META_APP_ID && META_APP_SECRET) {
         try {
@@ -1515,6 +1522,11 @@ const server = http.createServer(async (req, res) => {
               saveDb(db);
               return sendJson(res, 200, { connected: true, media: igData.media?.data || [] });
             }
+            if (igData.error) diagInfo.push(`IG(${foundIgId}): ${igData.error.message}`);
+          } else if (dbgData.error) {
+            diagInfo.push(`debug_token: ${dbgData.error.message}`);
+          } else {
+            diagInfo.push(`scopes: ${(dbgData.data?.scopes || []).join(',') || 'none'}`);
           }
           // Also try graph.instagram.com/me/media in case token is Unified IG-scoped
           const igMeResp = await fetch(
@@ -1524,19 +1536,25 @@ const server = http.createServer(async (req, res) => {
           if (igMeResp.ok && !igMeData.error && Array.isArray(igMeData.data)) {
             return sendJson(res, 200, { connected: true, media: igMeData.data });
           }
-        } catch {}
+          if (igMeData.error) diagInfo.push(`ig_me: ${igMeData.error.message}`);
+        } catch (e) {
+          diagInfo.push(`unified_err: ${e.message}`);
+        }
+      } else {
+        diagInfo.push('META_APP_ID/SECRET not set on server');
       }
 
       if (pagesData.error) {
         return sendJson(res, 200, { connected: true, media: [], error: pagesData.error.message });
       }
       const pageNames = pages.map((p) => p.name).filter(Boolean).join(', ');
+      const diagSuffix = diagInfo.length ? ` [Detail: ${diagInfo.join(' | ')}]` : '';
       return sendJson(res, 200, {
         connected: true,
         media: [],
-        error: pages.length
-          ? `Found Page (${pageNames}), but Meta shows no Instagram Professional (Business/Creator) account linked to it. Link IG in Facebook Page Settings -> Linked Accounts, or click Switch / Disconnect IG and select your IG account in the Meta popup.`
-          : 'Meta returned 0 Facebook Pages for this login. Click Switch / Disconnect IG, reconnect, and check all Pages & Instagram permissions in the Meta popup.'
+        error: (pages.length
+          ? `Found Page (${pageNames}), but Meta shows no Instagram Professional (Business/Creator) account linked to it.`
+          : 'Meta returned 0 Facebook Pages for this login. Click Switch / Disconnect IG, reconnect, and select your Instagram account in the Meta popup.') + diagSuffix
       });
     } catch (err) {
       return sendJson(res, 200, { connected: true, media: [], error: err.message });
