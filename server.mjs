@@ -2042,14 +2042,13 @@ const server = http.createServer(async (req, res) => {
     return res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Terms & Refund Policy — Flow</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6;color:#111}</style></head><body><h1>Terms of Service &amp; Refund Policy — Flow</h1><p>Flow (flow.hancreative.in) provides Instagram comment-to-DM automation using official Meta Graph APIs. Users are responsible for complying with Instagram and Meta platform policies.</p><h2>Subscriptions &amp; Refunds</h2><p>Paid plans (Creator Pro ₹499/mo, Agency ₹1,999/mo) can be cancelled anytime. If you experience a technical issue connecting your Instagram Professional account within 7 days of purchase, contact support for a full refund.</p><p><a href="/privacy">Privacy Policy</a> &bull; <a href="/data-deletion">Data Deletion</a></p></body></html>`);
   }
 
-  // Static files (supports both public/index.html and root index.html)
+  // Static files (prefer root index.html when uploaded to repo root, else public/index.html)
   const safePath = pathname === '/' ? '/index.html' : pathname;
-  let filePath = path.join(PUBLIC_DIR, safePath);
-  if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
-    const rootFallback = path.join(__dirname, safePath);
-    if (rootFallback.startsWith(__dirname) && fs.existsSync(rootFallback) && fs.statSync(rootFallback).isFile()) {
-      filePath = rootFallback;
-    }
+  const rootFallback = path.join(__dirname, safePath);
+  const pubPath = path.join(PUBLIC_DIR, safePath);
+  let filePath = pubPath;
+  if (rootFallback.startsWith(__dirname) && fs.existsSync(rootFallback) && fs.statSync(rootFallback).isFile()) {
+    filePath = rootFallback;
   }
   if ((filePath.startsWith(PUBLIC_DIR) || filePath.startsWith(__dirname)) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
     const ext = path.extname(filePath);

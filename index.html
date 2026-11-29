@@ -843,64 +843,114 @@
 
         <!-- 6. SETTINGS & PLANS -->
         <section id="tab-connect" class="hidden">
-          <div class="grid-2">
-            <div class="card">
-              <div class="row" style="margin-bottom:6px">
-                <h2 style="margin:0">Instagram Connection</h2>
-                <span id="connectIgBadge" class="pill">Not Connected</span>
+          <div class="card" style="margin-bottom:20px">
+            <div class="row">
+              <div>
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                  <h2 style="margin:0">Instagram Connection</h2>
+                  <span id="connectIgBadge" class="pill">Not Connected</span>
+                </div>
+                <p class="muted" style="margin:4px 0 0">Connect your Instagram Professional (Creator/Business) account in 1 click via Facebook.</p>
               </div>
-              <p class="muted">Connect your Instagram Professional account in 1 click to automate comments &amp; DMs.</p>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px">
-                <a href="#" id="connectIgMainBtn" class="btn" onclick="connectInstagramClick();return false;">📸 Connect with Instagram (1-Click)</a>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <a href="#" id="connectIgMainBtn" class="btn" onclick="connectInstagramClick();return false;">Connect Instagram (via Facebook)</a>
                 <button id="connectDisconnectBtn" class="btn-danger hidden" onclick="disconnectInstagram()">Disconnect IG</button>
               </div>
-              <div class="list-item" style="background:var(--subtle);border-color:#cbd5e1;margin-top:4px">
-                <b style="font-size:12px">Using a Personal Instagram account?</b>
-                <div class="muted" style="font-size:12px">Meta requires a free Creator/Business account. Switch in 30 seconds: <i>Instagram Settings → Account type and tools → Switch to professional account → Creator</i>.</div>
-              </div>
-
-              <div id="ownerDevSettings" class="hidden" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
-                <div class="muted" style="font-weight:700;margin-bottom:6px">Owner Developer Settings (Admin Only)</div>
-                <label>Instagram Account ID</label>
-                <input id="igBusinessAccountId" placeholder="e.g. 17841479733755342" />
-                <label>Manual Test Access Token</label>
-                <input id="igAccessToken" type="password" placeholder="Paste Access Token" />
-                <label>Webhook Callback URL</label>
-                <input id="webhookUrl" readonly />
-                <label>OAuth Redirect URI</label>
-                <input id="oauthRedirectUrl" readonly />
-                <label>Verify Token</label>
-                <input id="verifyToken" />
-                <label>Custom Demo Video URL (MP4 or YouTube link from Gemini Flow)</label>
-                <input id="demoVideoUrl" placeholder="Optional: https://...mp4 or YouTube URL" />
-                <button class="btn-ghost" style="margin-top:14px" onclick="saveSettings()">Save Settings</button>
-                <p id="settingsStatus" class="muted" style="margin-top:8px"></p>
-              </div>
             </div>
-            <div class="card">
-              <div class="row" style="margin-bottom:10px">
-                <h2 style="margin:0">Plans &amp; Launch Offer</h2>
-                <div class="seg">
-                  <button class="seg-btn active" id="billMonthlyBtn" onclick="setBillingCycle('monthly')">Monthly</button>
-                  <button class="seg-btn" id="billAnnualBtn" onclick="setBillingCycle('annual')">Annual (2 Mo Free)</button>
+            <div class="list-item" style="background:var(--subtle);border-color:#cbd5e1;margin-top:12px;margin-bottom:0">
+              <b style="font-size:12px">Using a Personal Instagram account?</b>
+              <span class="muted" style="font-size:12px"> Switch free in 30s: <i>Instagram Settings → Account type and tools → Switch to professional account → Creator</i>.</span>
+            </div>
+
+            <div id="ownerDevSettings" class="hidden" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+              <div class="muted" style="font-weight:700;margin-bottom:6px">Owner Developer Settings (Admin Only)</div>
+              <div class="grid-2">
+                <div>
+                  <label>Instagram Account ID</label><input id="igBusinessAccountId" placeholder="e.g. 17841479733755342" />
+                  <label>Manual Test Access Token</label><input id="igAccessToken" type="password" placeholder="Paste Access Token" />
+                  <label>Verify Token</label><input id="verifyToken" />
+                </div>
+                <div>
+                  <label>Webhook Callback URL</label><input id="webhookUrl" readonly />
+                  <label>OAuth Redirect URI</label><input id="oauthRedirectUrl" readonly />
+                  <label>Custom Demo Video URL</label><input id="demoVideoUrl" placeholder="https://youtu.be/..." />
                 </div>
               </div>
-              <div class="list-item"><b>Free — ₹0/mo</b><div class="muted">Up to 100 DMs/month • Core Comment-to-DM • 14-Day Free Pro Trial on IG Connect</div></div>
-              <div class="list-item row" style="border-color:var(--primary);background:var(--primary-soft)">
-                <div><b id="planProTitle">Creator Pro — <span style="text-decoration:line-through;color:var(--muted)">₹1,199</span> ₹699/mo</b> <span class="pill live">Launch Offer</span><div class="muted">1 IG Account • Unlimited DMs • Follow-Gate • PDF Hosting • Follow-Up Reminders</div></div>
-                <button class="btn" onclick="startCheckout('pro')">Upgrade Pro</button>
-              </div>
-              <div class="list-item row">
-                <div><b id="planAgencyTitle">Agency — <span style="text-decoration:line-through;color:var(--muted)">₹2,999</span> ₹2,499/mo</b> <span class="pill">Best Value</span><div class="muted">Up to 5 Instagram accounts (₹500/acct) • DM Bot • Story Triggers</div></div>
-                <button class="btn-ghost" onclick="startCheckout('agency')">Upgrade Agency</button>
-              </div>
-              <div id="couponApplyWrap" style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                <input id="promoCodeInput" placeholder="Have an influencer promo code? (e.g. ROHAN20)" style="flex:1;min-width:180px;text-transform:uppercase" />
-                <button class="btn-ghost" onclick="applyPromoCode()">Apply Code</button>
-              </div>
-              <p id="promoStatus" class="muted" style="margin:6px 0 0;font-size:12px"></p>
-              <p id="billingStatus" class="muted" style="margin-top:8px"></p>
+              <button class="btn-ghost" style="margin-top:12px" onclick="saveSettings()">Save Settings</button>
+              <p id="settingsStatus" class="muted" style="margin-top:8px"></p>
             </div>
+          </div>
+
+          <div class="card">
+            <div class="row" style="margin-bottom:16px">
+              <div>
+                <h2 style="margin:0">Plans &amp; Pricing</h2>
+                <p class="muted" style="margin:2px 0 0">Start free. Scale as your Instagram grows.</p>
+              </div>
+              <div class="seg">
+                <button class="seg-btn active" id="billMonthlyBtn" onclick="setBillingCycle('monthly')">Monthly</button>
+                <button class="seg-btn" id="billAnnualBtn" onclick="setBillingCycle('annual')">Annual (2 Mo Free)</button>
+              </div>
+            </div>
+
+            <!-- 3-BLOCK MANYCHAT-STYLE PRICING GRID -->
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;align-items:stretch">
+              <div class="list-item" style="margin:0;padding:22px;display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <div class="row"><strong style="font-size:16px">Free</strong><span class="pill">Starter</span></div>
+                  <div class="muted" style="font-size:12px;margin-top:4px">Start automating for free</div>
+                  <div class="stat-val" style="font-size:30px;margin:14px 0 12px">₹0<span class="muted" style="font-size:13px">/mo</span></div>
+                  <div class="muted" style="font-size:13px;line-height:1.8">
+                    ✓ Up to 100 DMs / month<br/>
+                    ✓ 14-Day Free Pro Trial on IG Connect<br/>
+                    ✓ Core Comment-to-DM<br/>
+                    ✓ Mini Creator Website (/u/handle)
+                  </div>
+                </div>
+                <button class="btn-ghost" style="margin-top:18px;width:100%" onclick="handleFreePlanClick()">Start for Free</button>
+              </div>
+
+              <div class="list-item" style="margin:0;padding:22px;border:2px solid var(--primary);background:var(--primary-soft);display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <div class="row"><strong style="font-size:16px;color:var(--primary)">Creator Pro</strong><span class="pill live">Most Popular</span></div>
+                  <div class="muted" style="font-size:12px;margin-top:4px">Unlimited DMs for growing creators</div>
+                  <div id="planProTitle" class="stat-val" style="font-size:30px;margin:14px 0 12px"><span style="text-decoration:line-through;color:var(--muted);font-size:16px;margin-right:6px">₹1,199</span>₹699<span class="muted" style="font-size:13px">/mo</span></div>
+                  <div class="muted" style="font-size:13px;line-height:1.8">
+                    ✓ 1 Instagram Account<br/>
+                    ✓ Unlimited Comment &amp; DM Triggers<br/>
+                    ✓ Follow-Gate Follower Growth<br/>
+                    ✓ PDF Hosting &amp; Lead Capture<br/>
+                    ✓ Auto Follow-Up Reminders<br/>
+                    ✓ No Flow Watermark
+                  </div>
+                </div>
+                <button class="btn" style="margin-top:18px;width:100%;justify-content:center" onclick="startCheckout('pro')">Upgrade to Pro</button>
+              </div>
+
+              <div class="list-item" style="margin:0;padding:22px;display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <div class="row"><strong style="font-size:16px">Agency</strong><span class="pill">Best Value</span></div>
+                  <div class="muted" style="font-size:12px;margin-top:4px">Manage multiple client accounts</div>
+                  <div id="planAgencyTitle" class="stat-val" style="font-size:30px;margin:14px 0 12px"><span style="text-decoration:line-through;color:var(--muted);font-size:16px;margin-right:6px">₹2,999</span>₹2,499<span class="muted" style="font-size:13px">/mo</span></div>
+                  <div class="muted" style="font-size:13px;line-height:1.8">
+                    ✓ Up to 5 Instagram Accounts<br/>
+                    ✓ Everything in Creator Pro<br/>
+                    ✓ Inbound DM &amp; Story Bots<br/>
+                    ✓ Webhook / Pabbly / Zapier Push<br/>
+                    ✓ Bulk CSV Flow Importer<br/>
+                    ✓ Priority Support
+                  </div>
+                </div>
+                <button class="btn-ghost" style="margin-top:18px;width:100%" onclick="startCheckout('agency')">Upgrade to Agency</button>
+              </div>
+            </div>
+
+            <div id="couponApplyWrap" style="margin-top:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <input id="promoCodeInput" placeholder="Promo code (e.g. ROHAN20)" style="max-width:260px;text-transform:uppercase" />
+              <button class="btn-ghost" onclick="applyPromoCode()">Apply Code</button>
+              <span id="promoStatus" class="muted" style="font-size:12px"></span>
+            </div>
+            <p id="billingStatus" class="muted" style="margin:8px 0 0"></p>
           </div>
         </section>
 
