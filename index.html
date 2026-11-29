@@ -1534,6 +1534,10 @@
         if (guestContact) guestContact.classList.remove('hidden');
       }
       updatePlansUI();
+      const bioHandle = (state.settings?.igUsername || currentUser?.id || 'creator').replace(/^@/, '');
+      const bioUrl = window.location.origin + '/u/' + encodeURIComponent(bioHandle);
+      if (document.getElementById('userBioLinkUrl')) document.getElementById('userBioLinkUrl').textContent = bioUrl;
+      if (document.getElementById('openBioLinkBtn')) document.getElementById('openBioLinkBtn').href = bioUrl;
       const tb = document.getElementById('trialBar');
       if (tb) {
         if (currentUser && currentUser.plan === 'pro' && currentUser.priceInr === 0 && currentUser.planEndDate) {
