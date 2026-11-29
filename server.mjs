@@ -88,12 +88,21 @@ const DEFAULT_DB = {
     supportEmail: 'flow@hancreative.in',
     demoVideoUrl: '',
     razorpayKeyId: '',
-    razorpayKeySecret: ''
+    razorpayKeySecret: '',
+    features: {
+      followGate: true,
+      pdfHosting: true,
+      dmBot: true,
+      storyTriggers: true,
+      coupons: true,
+      freeWatermark: true
+    }
   },
   rules: [],
   logs: [],
   payments: [],
-  tickets: []
+  tickets: [],
+  coupons: []
 };
 
 let pgPool = null;
@@ -355,7 +364,7 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
     ? renderTemplate(rule.nonFollowerMessage, cleanUser)
     : renderTemplate(rule.dmMessage, cleanUser);
 
-  if (ownerPlan === 'free') {
+  if (ownerPlan === 'free' && db.settings.features?.freeWatermark !== false) {
     dmText += '\n\n⚡ Sent via Flow (flow.hancreative.in)';
   }
 
@@ -744,9 +753,10 @@ const server = http.createServer(async (req, res) => {
     if (!user || user.role !== 'admin') {
       return sendJson(res, 403, { error: 'Admin access required.' });
     }
-    const users = db.users.map(sanitizeUser);
+      const users = db.users.map(sanitizeUser);
     const payments = db.payments || [];
     const tickets = db.tickets || [];
+    const coupons = db.coupons || [];
     const totalRevenueInr = users.reduce((sum, u) => sum + (u.priceInr || 0), 0);
     const totalCollectedInr = payments.reduce((sum, p) => sum + (p.amountInr || 0), 0);
     const totalLogins = users.reduce((sum, u) => sum + (u.loginCount || 0), 0);
@@ -764,8 +774,77 @@ const server = http.createServer(async (req, res) => {
       },
       users,
       payments,
-      tickets
+      tickets,
+      coupons
     });
+  }
+
+  // Influencer Promo / Coupon Codes
+  if (pathname === '/api/coupons/apply' && req.method === 'POST') {
+    try {
+      const db = loadDb();
+      const body = await readBody(req);
+      const code = String(body.code || '').trim().toUpperCase();
+      const plan = body.plan === 'agency' ? 'agency' : 'pro';
+      const basePrice = plan === 'agency'
+        ? Number(db.settings.agencyPriceInr || PLAN_PRICES.agency)
+        : Number(db.settings.proPriceInr || PLAN_PRICES.pro);
+      const coupon = (db.coupons || []).find((c) => c.code === code && c.active);
+      if (!coupon) return sendJson(res, 404, { error: 'Invalid or expired promo code.' });
+      const discount = coupon.type === 'flat'
+        ? Math.min(basePrice - 1, Number(coupon.value || 0))
+        : Math.round((basePrice * Math.min(95, Number(coupon.value || 0))) / 100);
+      return sendJson(res, 200, {
+        valid: true,
+        code: coupon.code,
+        influencer: coupon.influencer,
+        discountInr: discount,
+        finalPriceInr: Math.max(1, basePrice - discount)
+      });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname === '/api/admin/coupons' && req.method === 'POST') {
+    try {
+      const db = loadDb();
+      const admin = getSessionUser(req, db);
+      if (!admin || admin.role !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+      const body = await readBody(req);
+      const code = String(body.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      const influencer = String(body.influencer || 'Partner').trim();
+      const type = body.type === 'flat' ? 'flat' : 'percent';
+      const value = Math.max(1, Number(body.value || 20));
+      if (!code) return sendJson(res, 400, { error: 'Coupon code is required.' });
+      db.coupons = (db.coupons || []).filter((c) => c.code !== code);
+      const coupon = {
+        id: `cpn_${crypto.randomUUID().slice(0, 8)}`,
+        code,
+        influencer,
+        type,
+        value,
+        uses: 0,
+        revenueInr: 0,
+        active: true,
+        createdAt: new Date().toISOString()
+      };
+      db.coupons.unshift(coupon);
+      saveDb(db);
+      return sendJson(res, 201, { coupon });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname.startsWith('/api/admin/coupons/') && req.method === 'DELETE') {
+    const db = loadDb();
+    const admin = getSessionUser(req, db);
+    if (!admin || admin.role !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const id = pathname.split('/').pop();
+    db.coupons = (db.coupons || []).filter((c) => c.id !== id);
+    saveDb(db);
+    return sendJson(res, 200, { deleted: true });
   }
 
   // Admin: Grant Free Access for X Days to any Email (Influencers / Testers)
@@ -834,7 +913,8 @@ const server = http.createServer(async (req, res) => {
         razorpayKeyId: body.razorpayKeyId ? String(body.razorpayKeyId).trim() : (db.settings.razorpayKeyId || ''),
         razorpayKeySecret: (body.razorpayKeySecret && body.razorpayKeySecret !== '••••••••')
           ? String(body.razorpayKeySecret).trim()
-          : (db.settings.razorpayKeySecret || '')
+          : (db.settings.razorpayKeySecret || ''),
+        features: body.features ? { ...(db.settings.features || {}), ...body.features } : db.settings.features
       };
       saveDb(db);
       return sendJson(res, 200, { ok: true });
@@ -987,9 +1067,21 @@ const server = http.createServer(async (req, res) => {
       if (!user) return sendJson(res, 401, { error: 'Please sign in first to upgrade.' });
       const body = await readBody(req);
       const plan = body.plan === 'agency' ? 'agency' : 'pro';
-      const amountInr = plan === 'agency'
+      let amountInr = plan === 'agency'
         ? Number(db.settings.agencyPriceInr || PLAN_PRICES.agency)
         : Number(db.settings.proPriceInr || PLAN_PRICES.pro);
+      const couponCode = String(body.couponCode || '').trim().toUpperCase();
+      let appliedCoupon = '';
+      if (couponCode) {
+        const coupon = (db.coupons || []).find((c) => c.code === couponCode && c.active);
+        if (coupon) {
+          const disc = coupon.type === 'flat'
+            ? Math.min(amountInr - 1, Number(coupon.value || 0))
+            : Math.round((amountInr * Math.min(95, Number(coupon.value || 0))) / 100);
+          amountInr = Math.max(1, amountInr - disc);
+          appliedCoupon = coupon.code;
+        }
+      }
       const rzpKey = db.settings.razorpayKeyId || RAZORPAY_KEY_ID;
       const rzpSecret = db.settings.razorpayKeySecret || RAZORPAY_KEY_SECRET;
       if (!rzpKey || !rzpSecret) {
@@ -1005,12 +1097,12 @@ const server = http.createServer(async (req, res) => {
           amount: amountInr * 100,
           currency: 'INR',
           receipt: `flow_${user.id}_${Date.now()}`,
-          notes: { userId: user.id, plan }
+          notes: { userId: user.id, plan, couponCode: appliedCoupon }
         })
       });
       const order = await rResp.json();
       if (!rResp.ok) return sendJson(res, 400, { error: order.error?.description || 'Razorpay order failed' });
-      return sendJson(res, 200, { keyId: rzpKey, order, plan, amountInr });
+      return sendJson(res, 200, { keyId: rzpKey, order, plan, amountInr, couponCode: appliedCoupon });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
     }
@@ -1032,9 +1124,21 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'Invalid payment signature.' });
       }
       const nextPlan = plan === 'agency' ? 'agency' : 'pro';
-      const paidAmt = nextPlan === 'agency'
+      let paidAmt = nextPlan === 'agency'
         ? Number(db.settings.agencyPriceInr || PLAN_PRICES.agency)
         : Number(db.settings.proPriceInr || PLAN_PRICES.pro);
+      const cCode = String(body.couponCode || '').trim().toUpperCase();
+      if (cCode) {
+        const coupon = (db.coupons || []).find((c) => c.code === cCode && c.active);
+        if (coupon) {
+          const disc = coupon.type === 'flat'
+            ? Math.min(paidAmt - 1, Number(coupon.value || 0))
+            : Math.round((paidAmt * Math.min(95, Number(coupon.value || 0))) / 100);
+          paidAmt = Math.max(1, paidAmt - disc);
+          coupon.uses = (coupon.uses || 0) + 1;
+          coupon.revenueInr = (coupon.revenueInr || 0) + paidAmt;
+        }
+      }
       const now = new Date();
       user.plan = nextPlan;
       user.priceInr = paidAmt;

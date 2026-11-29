@@ -575,6 +575,11 @@
                 <div><b>Agency — <span style="text-decoration:line-through;color:var(--muted)">₹2,999</span> ₹2,499/mo</b> <span class="pill">Save ₹996</span><div class="muted">Up to 5 Instagram accounts (₹500/acct) • DM Bot • Story Triggers</div></div>
                 <button class="btn-ghost" onclick="startCheckout('agency')">Upgrade Agency</button>
               </div>
+              <div id="couponApplyWrap" style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <input id="promoCodeInput" placeholder="Have an influencer promo code? (e.g. ROHAN20)" style="flex:1;min-width:180px;text-transform:uppercase" />
+                <button class="btn-ghost" onclick="applyPromoCode()">Apply Code</button>
+              </div>
+              <p id="promoStatus" class="muted" style="margin:6px 0 0;font-size:12px"></p>
               <p id="billingStatus" class="muted" style="margin-top:8px"></p>
             </div>
           </div>
@@ -656,6 +661,32 @@
             </div>
             <button class="btn" style="margin-top:14px" onclick="saveSiteConfig()">Save &amp; Publish Changes 🚀</button>
             <p id="cmsStatus" class="muted" style="margin:8px 0 0"></p>
+          </div>
+
+          <div class="card" style="margin-bottom:20px">
+            <h2 style="margin-bottom:6px">🧩 Feature Switches (Turn Features ON/OFF Like WordPress Plugins)</h2>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:10px">
+              <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featFollowGate" style="width:auto" checked /> Follow-Gate</label>
+              <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featPdf" style="width:auto" checked /> PDF / File Hosting</label>
+              <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featDmBot" style="width:auto" checked /> Inbound DM Bot</label>
+              <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featStory" style="width:auto" checked /> Story Reply Triggers</label>
+              <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featCoupons" style="width:auto" checked /> Promo / Coupon Codes</label>
+              <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featWatermark" style="width:auto" checked /> Free "Sent via Flow" Tag</label>
+            </div>
+            <button class="btn-ghost" style="margin-top:12px" onclick="saveSiteConfig()">Save Feature Switches ✓</button>
+          </div>
+
+          <div class="card" style="margin-bottom:20px">
+            <h2 style="margin-bottom:6px">🎟️ Influencer Promo &amp; Coupon Codes</h2>
+            <p class="muted" style="margin-top:0">Create custom discount codes for influencers and track their referrals &amp; revenue.</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end;margin-bottom:12px">
+              <div><label>Coupon Code</label><input id="cpnCode" placeholder="ROHAN20" style="text-transform:uppercase" /></div>
+              <div><label>Influencer Name</label><input id="cpnInfluencer" placeholder="@rohan" /></div>
+              <div><label>Discount Type</label><select id="cpnType"><option value="percent">% Percent Off</option><option value="flat">₹ Flat Off</option></select></div>
+              <div><label>Value</label><input id="cpnValue" type="number" value="20" min="1" /></div>
+              <button class="btn" onclick="createCoupon()">+ Create Coupon</button>
+            </div>
+            <div id="adminCouponsList"></div>
           </div>
 
           <div class="card" style="margin-bottom:20px">
@@ -809,12 +840,33 @@
       showTab('dashboard');
     }
 
+    let activeCouponCode = '';
+    async function applyPromoCode() {
+      const code = (document.getElementById('promoCodeInput')?.value || '').trim().toUpperCase();
+      const statusEl = document.getElementById('promoStatus');
+      if (!code) { activeCouponCode = ''; statusEl.textContent = ''; return; }
+      const res = await fetch('/api/coupons/apply', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, plan: 'pro' })
+      });
+      const data = await res.json();
+      if (res.ok && data.valid) {
+        activeCouponCode = data.code;
+        statusEl.style.color = 'var(--green)';
+        statusEl.textContent = `Code ${data.code} applied ✓ (Pro: ₹${data.finalPriceInr}/mo — saved ₹${data.discountInr}!)`;
+      } else {
+        activeCouponCode = '';
+        statusEl.style.color = 'var(--danger)';
+        statusEl.textContent = data.error || 'Invalid promo code.';
+      }
+    }
+
     async function startCheckout(plan) {
       const statusEl = document.getElementById('billingStatus');
       statusEl.textContent = 'Starting checkout...';
       const res = await fetch('/api/billing/create-order', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan })
+        body: JSON.stringify({ plan, couponCode: activeCouponCode })
       });
       const data = await res.json();
       if (!res.ok) {
@@ -836,7 +888,7 @@
         handler: async function (response) {
           const vRes = await fetch('/api/billing/verify', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...response, plan })
+            body: JSON.stringify({ ...response, plan, couponCode: activeCouponCode })
           });
           const vData = await vRes.json();
           if (vRes.ok) {
@@ -978,6 +1030,16 @@
         document.getElementById('cmsAgencyStrike').value = agS;
         document.getElementById('cmsRzpKey').value = state.settings.razorpayKeyId || '';
       }
+      const f = state.settings.features || {};
+      if (document.getElementById('featFollowGate')) document.getElementById('featFollowGate').checked = f.followGate !== false;
+      if (document.getElementById('featPdf')) document.getElementById('featPdf').checked = f.pdfHosting !== false;
+      if (document.getElementById('featDmBot')) document.getElementById('featDmBot').checked = f.dmBot !== false;
+      if (document.getElementById('featStory')) document.getElementById('featStory').checked = f.storyTriggers !== false;
+      if (document.getElementById('featCoupons')) document.getElementById('featCoupons').checked = f.coupons !== false;
+      if (document.getElementById('featWatermark')) document.getElementById('featWatermark').checked = f.freeWatermark !== false;
+      document.getElementById('couponApplyWrap')?.classList.toggle('hidden', f.coupons === false);
+      document.getElementById('trigDmBtn')?.classList.toggle('hidden', f.dmBot === false);
+      document.getElementById('trigStoryBtn')?.classList.toggle('hidden', f.storyTriggers === false);
 
       renderRules();
       renderLogs();
@@ -1285,7 +1347,15 @@
         agencyPriceInr: Number(document.getElementById('cmsAgencyPrice').value),
         agencyStrikeInr: Number(document.getElementById('cmsAgencyStrike').value),
         razorpayKeyId: document.getElementById('cmsRzpKey').value.trim(),
-        razorpayKeySecret: document.getElementById('cmsRzpSecret').value.trim()
+        razorpayKeySecret: document.getElementById('cmsRzpSecret').value.trim(),
+        features: {
+          followGate: document.getElementById('featFollowGate')?.checked !== false,
+          pdfHosting: document.getElementById('featPdf')?.checked !== false,
+          dmBot: document.getElementById('featDmBot')?.checked !== false,
+          storyTriggers: document.getElementById('featStory')?.checked !== false,
+          coupons: document.getElementById('featCoupons')?.checked !== false,
+          freeWatermark: document.getElementById('featWatermark')?.checked !== false
+        }
       };
       const res = await fetch('/api/admin/site-config', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1297,6 +1367,27 @@
       } else {
         statusEl.textContent = 'Error saving changes.';
       }
+    }
+
+    async function createCoupon() {
+      const code = document.getElementById('cpnCode').value.trim().toUpperCase();
+      const influencer = document.getElementById('cpnInfluencer').value.trim();
+      const type = document.getElementById('cpnType').value;
+      const value = Number(document.getElementById('cpnValue').value || 20);
+      const res = await fetch('/api/admin/coupons', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, influencer, type, value })
+      });
+      if (res.ok) {
+        document.getElementById('cpnCode').value = '';
+        document.getElementById('cpnInfluencer').value = '';
+        await loadAdminOverview();
+      }
+    }
+
+    async function deleteCoupon(id) {
+      await fetch('/api/admin/coupons/' + id, { method: 'DELETE' });
+      await loadAdminOverview();
     }
 
     async function replyTicket(ticketId) {
@@ -1317,6 +1408,18 @@
       adminUsersCache = data.users || [];
       const payments = data.payments || [];
       const tickets = data.tickets || [];
+      const coupons = data.coupons || [];
+      document.getElementById('adminCouponsList').innerHTML = coupons.length
+        ? coupons.map((c) => `
+          <div class="list-item row">
+            <div>
+              <code>${escapeHtml(c.code)}</code> • <b>${escapeHtml(c.influencer)}</b> (${c.type === 'flat' ? '₹' + c.value + ' off' : c.value + '% off'})
+              <div class="muted">Uses: <b>${c.uses || 0}</b> • Revenue Generated: <b>₹${c.revenueInr || 0}</b></div>
+            </div>
+            <button class="btn-danger" onclick="deleteCoupon('${c.id}')">Delete</button>
+          </div>
+        `).join('')
+        : '<div class="muted">No promo codes yet. Create one for an influencer above!</div>';
       document.getElementById('admTotalUsers').textContent = data.metrics.totalUsers;
       document.getElementById('admTotalLogins').textContent = data.metrics.totalLogins || 0;
       document.getElementById('admPaidUsers').textContent = data.metrics.paidUsers;
