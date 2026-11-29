@@ -32,7 +32,7 @@ const PLAN_PRICES = {
   free: 0,
   owner_free: 0,
   pro: 499,
-  agency: 1999
+  agency: 2499
 };
 
 const DEFAULT_DB = {
