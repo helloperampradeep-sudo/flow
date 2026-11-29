@@ -107,7 +107,8 @@ const DEFAULT_DB = {
       bioLink: true,
       antiBanQueue: true,
       webhookPush: true,
-      qrAndCaption: true
+      qrAndCaption: true,
+      freeTrial14d: true
     }
   },
   rules: [],
@@ -115,7 +116,8 @@ const DEFAULT_DB = {
   leads: [],
   payments: [],
   tickets: [],
-  coupons: []
+  coupons: [],
+  trialUsedIgIds: []
 };
 
 let pgPool = null;
@@ -387,6 +389,22 @@ async function sendInstagramGraphReply({ accessToken, commentId, recipientId, ig
 
 const processedCommentIds = new Set();
 
+function grantIgTrialIfEligible(db, user, igAccountId) {
+  if (!user || !igAccountId || user.role === 'admin') return false;
+  if (db.settings.features?.freeTrial14d === false) return false;
+  if (user.plan && user.plan !== 'free') return false;
+  db.trialUsedIgIds = db.trialUsedIgIds || [];
+  const key = String(igAccountId).trim();
+  if (!key || db.trialUsedIgIds.includes(key)) return false;
+  db.trialUsedIgIds.push(key);
+  user.plan = 'pro';
+  user.priceInr = 0;
+  const now = new Date();
+  user.planStartDate = now.toISOString();
+  user.planEndDate = new Date(now.getTime() + 14 * 86400000).toISOString();
+  return true;
+}
+
 async function generateSalesBotReply({ apiKey, businessBrief, customerMessage, username, fallbackReply }) {
   const cleanMsg = String(customerMessage || '').trim();
   const brief = String(businessBrief || '').trim();
@@ -601,6 +619,21 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
         text: dmText,
         buttons: dmButtons
       }).catch(() => {});
+
+      // Multi-Step Delayed Follow-Up Reminder (when enabled and not follow-gated)
+      if (!needsFollowGate && rule.followUpEnabled && senderId && rule.followUpMessage) {
+        const delayMs = Math.min(120, Math.max(1, Number(rule.followUpDelayMin || 10))) * 60 * 1000;
+        const followUpText = renderTemplate(rule.followUpMessage, cleanUser);
+        setTimeout(() => {
+          sendInstagramGraphReply({
+            accessToken: activeToken,
+            recipientId: senderId,
+            igAccountId: activeIgId,
+            text: followUpText,
+            buttons: [{ type: 'web_url', url: trackedUrl, title: (rule.ctaLabel || 'Open Link').slice(0, 20) }]
+          }).catch(() => {});
+        }, delayMs);
+      }
     }
   }
 
@@ -983,6 +1016,7 @@ const server = http.createServer(async (req, res) => {
         user.igBusinessAccountId = igAccountId;
         user.igAccessToken = activeToken;
         user.igConnectedAt = new Date().toISOString();
+        grantIgTrialIfEligible(db, user, igAccountId);
       }
       if (!user || user.role === 'admin') {
         db.settings.igAccessToken = activeToken;
@@ -1390,9 +1424,11 @@ const server = http.createServer(async (req, res) => {
       if (!user) return sendJson(res, 401, { error: 'Please sign in first to upgrade.' });
       const body = await readBody(req);
       const plan = body.plan === 'agency' ? 'agency' : 'pro';
+      const billingCycle = body.billingCycle === 'annual' ? 'annual' : 'monthly';
       let amountInr = plan === 'agency'
         ? Number(db.settings.agencyPriceInr || PLAN_PRICES.agency)
         : Number(db.settings.proPriceInr || PLAN_PRICES.pro);
+      if (billingCycle === 'annual') amountInr = amountInr * 10; // 2 months free on annual
       const couponCode = String(body.couponCode || '').trim().toUpperCase();
       let appliedCoupon = '';
       if (couponCode) {
@@ -1447,9 +1483,11 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'Invalid payment signature.' });
       }
       const nextPlan = plan === 'agency' ? 'agency' : 'pro';
+      const billingCycle = body.billingCycle === 'annual' ? 'annual' : 'monthly';
       let paidAmt = nextPlan === 'agency'
         ? Number(db.settings.agencyPriceInr || PLAN_PRICES.agency)
         : Number(db.settings.proPriceInr || PLAN_PRICES.pro);
+      if (billingCycle === 'annual') paidAmt = paidAmt * 10;
       const cCode = String(body.couponCode || '').trim().toUpperCase();
       if (cCode) {
         const coupon = (db.coupons || []).find((c) => c.code === cCode && c.active);
@@ -1466,7 +1504,7 @@ const server = http.createServer(async (req, res) => {
       user.plan = nextPlan;
       user.priceInr = paidAmt;
       user.planStartDate = now.toISOString();
-      user.planEndDate = new Date(now.getTime() + 30 * 86400000).toISOString();
+      user.planEndDate = new Date(now.getTime() + (billingCycle === 'annual' ? 365 : 30) * 86400000).toISOString();
       db.payments = db.payments || [];
       db.payments.unshift({
         id: razorpay_payment_id,
@@ -1702,6 +1740,49 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
+  if (pathname === '/api/rules/import' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const db = loadDb();
+      const user = getSessionUser(req, db);
+      if (!user) return sendJson(res, 401, { error: 'Please sign in first to import flows.' });
+      const items = Array.isArray(body.rules) ? body.rules.slice(0, 50) : [];
+      if (!items.length) return sendJson(res, 400, { error: 'No flows found to import.' });
+      const created = [];
+      for (const item of items) {
+        const rule = {
+          id: `rule_${crypto.randomUUID().slice(0, 8)}`,
+          userId: user.id,
+          triggerType: ['comment', 'dm', 'story'].includes(item.triggerType) ? item.triggerType : 'comment',
+          name: String(item.name || 'Imported Flow').trim(),
+          postId: 'ALL',
+          postTitle: 'Any Post or Reel',
+          keywords: String(item.keywords || 'LINK').split(',').map((s) => s.trim()).filter(Boolean),
+          matchType: 'contains',
+          active: true,
+          publicReplyEnabled: true,
+          publicReplies: String(item.publicReply || 'Sent you a DM!').split('|').map((s) => s.trim()).filter(Boolean),
+          followGateEnabled: Boolean(item.followGateEnabled),
+          nonFollowerMessage: 'Hey {{username}}! Please follow first so I can unlock the link for you.',
+          dmMessage: String(item.dmMessage || 'Hey {{username}}! Here is your link:'),
+          ctaLabel: String(item.ctaLabel || 'Open Link'),
+          ctaUrl: String(item.ctaUrl || 'https://hancreative.in'),
+          smartFuzzyEnabled: true,
+          leadCaptureEnabled: false,
+          triggersCount: 0,
+          dmsSentCount: 0,
+          followsGainedCount: 0
+        };
+        db.rules.unshift(rule);
+        created.push(rule);
+      }
+      saveDb(db);
+      return sendJson(res, 201, { imported: created.length });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
   if (pathname === '/api/rules' && req.method === 'POST') {
     try {
       const body = await readBody(req);
@@ -1746,6 +1827,9 @@ const server = http.createServer(async (req, res) => {
           body.leadCapturePrompt || '📩 Reply with your Email or WhatsApp number to receive free updates!'
         ),
         businessBrief: String(body.businessBrief || '').trim(),
+        followUpEnabled: Boolean(body.followUpEnabled),
+        followUpDelayMin: Math.min(120, Math.max(1, Number(body.followUpDelayMin || 10))),
+        followUpMessage: String(body.followUpMessage || 'Hey {{username}}! 👋 Just checking in — tap below if you still need the link:').trim(),
         webhookUrl: String(body.webhookUrl || '').trim(),
         triggersCount: 0,
         dmsSentCount: 0,

@@ -543,7 +543,10 @@
                 <h2 data-ui-key="flowsHeading">Your Automations</h2>
                 <p class="muted" style="margin:0">Manage your active Comment-to-DM &amp; Follow-Gate rules.</p>
               </div>
-              <button class="btn" onclick="showTab('builder')">+ New Automation</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <label class="btn-ghost" style="margin:0;cursor:pointer">⬆ Import CSV Flows<input type="file" accept=".csv" style="display:none" onchange="importFlowsCsv(this)" /></label>
+                <button class="btn" onclick="showTab('builder')">+ New Automation</button>
+              </div>
             </div>
             <div id="rulesList"></div>
           </div>
@@ -726,6 +729,16 @@
                     <label>🔗 Webhook / Pabbly / Zapier URL (Optional)</label>
                     <input id="ruleWebhookUrl" placeholder="https://connect.pabbly.com/workflow/sendwebhookdata/..." />
                   </div>
+                  <div style="margin-top:10px;padding:10px;background:var(--subtle);border-radius:8px">
+                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0">
+                      <input type="checkbox" id="ruleFollowUp" style="width:auto" />
+                      <span>⏰ Auto Follow-Up Reminder DM (if user hasn't clicked yet)</span>
+                    </label>
+                    <div class="row" style="margin-top:8px;gap:8px">
+                      <input id="ruleFollowUpDelay" type="number" value="10" min="1" max="120" style="width:90px" placeholder="Mins" />
+                      <input id="ruleFollowUpMsg" style="flex:1" value="Hey {{username}}! 👋 Just checking in — tap below if you still need the link:" placeholder="Reminder DM message..." />
+                    </div>
+                  </div>
                 </details>
                 <div style="margin-top:18px;display:flex;gap:10px">
                   <button class="btn" onclick="createRule()">Save &amp; Go Live 🚀</button>
@@ -848,14 +861,20 @@
               </div>
             </div>
             <div class="card">
-              <h2>Plans &amp; Launch Offer</h2>
-              <div class="list-item"><b>Free — ₹0/mo</b><div class="muted">Up to 100 DMs/month • Core Comment-to-DM</div></div>
+              <div class="row" style="margin-bottom:10px">
+                <h2 style="margin:0">Plans &amp; Launch Offer</h2>
+                <div class="seg">
+                  <button class="seg-btn active" id="billMonthlyBtn" onclick="setBillingCycle('monthly')">Monthly</button>
+                  <button class="seg-btn" id="billAnnualBtn" onclick="setBillingCycle('annual')">Annual (2 Mo Free)</button>
+                </div>
+              </div>
+              <div class="list-item"><b>Free — ₹0/mo</b><div class="muted">Up to 100 DMs/month • Core Comment-to-DM • 14-Day Free Pro Trial on IG Connect</div></div>
               <div class="list-item row" style="border-color:var(--primary);background:var(--primary-soft)">
-                <div><b>Creator Pro — <span style="text-decoration:line-through;color:var(--muted)">₹1,199</span> ₹699/mo</b> <span class="pill live">Launch Offer</span><div class="muted">1 IG Account • Unlimited DMs • Follow-Gate • PDF Hosting</div></div>
+                <div><b id="planProTitle">Creator Pro — <span style="text-decoration:line-through;color:var(--muted)">₹1,199</span> ₹699/mo</b> <span class="pill live">Launch Offer</span><div class="muted">1 IG Account • Unlimited DMs • Follow-Gate • PDF Hosting • Follow-Up Reminders</div></div>
                 <button class="btn" onclick="startCheckout('pro')">Upgrade Pro</button>
               </div>
               <div class="list-item row">
-                <div><b>Agency — <span style="text-decoration:line-through;color:var(--muted)">₹2,999</span> ₹2,499/mo</b> <span class="pill">Save ₹996</span><div class="muted">Up to 5 Instagram accounts (₹500/acct) • DM Bot • Story Triggers</div></div>
+                <div><b id="planAgencyTitle">Agency — <span style="text-decoration:line-through;color:var(--muted)">₹2,999</span> ₹2,499/mo</b> <span class="pill">Best Value</span><div class="muted">Up to 5 Instagram accounts (₹500/acct) • DM Bot • Story Triggers</div></div>
                 <button class="btn-ghost" onclick="startCheckout('agency')">Upgrade Agency</button>
               </div>
               <div id="couponApplyWrap" style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -1002,6 +1021,7 @@
               <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featAntiBan" style="width:auto" checked /> 🛡️ Anti-Ban Hourly Safety Cap</label>
               <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featWebhook" style="width:auto" checked /> 🔗 Webhook / Pabbly / Zapier Push</label>
               <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featQr" style="width:auto" checked /> 📱 QR Code &amp; Reel CTA Copy</label>
+              <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featTrial14d" style="width:auto" checked /> 🎁 14-Day Free Pro Trial (IG-Locked)</label>
             </div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px">
               <div><label>Anti-Ban Delay (seconds)</label><input id="cmsAntiBanDelay" type="number" value="3" min="0" /></div>
@@ -1221,12 +1241,61 @@
       }
     }
 
+    let billingCycle = 'monthly';
+    function setBillingCycle(cycle) {
+      billingCycle = cycle === 'annual' ? 'annual' : 'monthly';
+      document.getElementById('billMonthlyBtn')?.classList.toggle('active', billingCycle === 'monthly');
+      document.getElementById('billAnnualBtn')?.classList.toggle('active', billingCycle === 'annual');
+      const proP = Number(state.settings?.proPriceInr || 699);
+      const agP = Number(state.settings?.agencyPriceInr || 2499);
+      const proTitle = document.getElementById('planProTitle');
+      const agTitle = document.getElementById('planAgencyTitle');
+      if (proTitle) proTitle.innerHTML = billingCycle === 'annual'
+        ? `Creator Pro — <span style="text-decoration:line-through;color:var(--muted)">₹${proP * 12}</span> ₹${proP * 10}/yr`
+        : `Creator Pro — <span style="text-decoration:line-through;color:var(--muted)">₹${state.settings?.proStrikeInr || 1199}</span> ₹${proP}/mo`;
+      if (agTitle) agTitle.innerHTML = billingCycle === 'annual'
+        ? `Agency — <span style="text-decoration:line-through;color:var(--muted)">₹${agP * 12}</span> ₹${agP * 10}/yr`
+        : `Agency — <span style="text-decoration:line-through;color:var(--muted)">₹${state.settings?.agencyStrikeInr || 2999}</span> ₹${agP}/mo`;
+    }
+
+    async function importFlowsCsv(input) {
+      const file = input.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (lines.length < 2) return alert('CSV needs a header row and at least 1 flow row.');
+      const rules = lines.slice(1).map((line) => {
+        const cols = line.split(',').map((c) => c.replace(/^"|"$/g, '').trim());
+        return {
+          name: cols[0] || 'Imported Flow',
+          triggerType: (cols[1] || 'comment').toLowerCase(),
+          keywords: cols[2] || 'LINK',
+          publicReply: cols[3] || 'Sent you a DM!',
+          dmMessage: cols[4] || 'Hey {{username}}! Here is your link:',
+          ctaLabel: cols[5] || 'Open Link',
+          ctaUrl: cols[6] || 'https://hancreative.in'
+        };
+      });
+      const res = await fetch('/api/rules/import', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rules })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(`Imported ${data.imported} flows successfully ✓`);
+        await loadState();
+      } else {
+        alert(data.error || 'Import failed.');
+      }
+      input.value = '';
+    }
+
     async function startCheckout(plan) {
       const statusEl = document.getElementById('billingStatus');
       statusEl.textContent = 'Starting checkout...';
       const res = await fetch('/api/billing/create-order', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan, couponCode: activeCouponCode })
+        body: JSON.stringify({ plan, billingCycle, couponCode: activeCouponCode })
       });
       const data = await res.json();
       if (!res.ok) {
@@ -1248,7 +1317,7 @@
         handler: async function (response) {
           const vRes = await fetch('/api/billing/verify', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...response, plan, couponCode: activeCouponCode })
+            body: JSON.stringify({ ...response, plan, billingCycle, couponCode: activeCouponCode })
           });
           const vData = await vRes.json();
           if (vRes.ok) {
@@ -1428,6 +1497,7 @@
       setChk('featAntiBan', f.antiBanQueue);
       setChk('featWebhook', f.webhookPush);
       setChk('featQr', f.qrAndCaption);
+      setChk('featTrial14d', f.freeTrial14d);
       if (document.getElementById('cmsAntiBanDelay')) document.getElementById('cmsAntiBanDelay').value = state.settings.antiBanDelaySec ?? 3;
       if (document.getElementById('cmsMaxDmsHr')) document.getElementById('cmsMaxDmsHr').value = state.settings.maxDmsPerHour ?? 45;
 
@@ -1698,6 +1768,9 @@
       if (document.getElementById('ruleLeadCapture')) document.getElementById('ruleLeadCapture').checked = Boolean(r.leadCaptureEnabled);
       if (document.getElementById('ruleLeadPrompt')) document.getElementById('ruleLeadPrompt').value = r.leadCapturePrompt || '';
       if (document.getElementById('ruleBusinessBrief')) document.getElementById('ruleBusinessBrief').value = r.businessBrief || '';
+      if (document.getElementById('ruleFollowUp')) document.getElementById('ruleFollowUp').checked = Boolean(r.followUpEnabled);
+      if (document.getElementById('ruleFollowUpDelay')) document.getElementById('ruleFollowUpDelay').value = r.followUpDelayMin || 10;
+      if (document.getElementById('ruleFollowUpMsg')) document.getElementById('ruleFollowUpMsg').value = r.followUpMessage || 'Hey {{username}}! 👋 Just checking in — tap below if you still need the link:';
       if (document.getElementById('ruleWebhookUrl')) document.getElementById('ruleWebhookUrl').value = r.webhookUrl || '';
       const saveBtn = document.querySelector('#tab-builder .btn[onclick="createRule()"]');
       if (saveBtn) saveBtn.textContent = 'Update Flow ✓';
@@ -1747,6 +1820,9 @@
         leadCaptureEnabled: Boolean(document.getElementById('ruleLeadCapture')?.checked),
         leadCapturePrompt: document.getElementById('ruleLeadPrompt')?.value || '',
         businessBrief: document.getElementById('ruleBusinessBrief')?.value.trim() || '',
+        followUpEnabled: Boolean(document.getElementById('ruleFollowUp')?.checked),
+        followUpDelayMin: Number(document.getElementById('ruleFollowUpDelay')?.value || 10),
+        followUpMessage: document.getElementById('ruleFollowUpMsg')?.value.trim() || '',
         webhookUrl: document.getElementById('ruleWebhookUrl')?.value.trim() || ''
       };
       if (editingRuleId) {
@@ -1930,7 +2006,8 @@
           bioLink: document.getElementById('featBioLink')?.checked !== false,
           antiBanQueue: document.getElementById('featAntiBan')?.checked !== false,
           webhookPush: document.getElementById('featWebhook')?.checked !== false,
-          qrAndCaption: document.getElementById('featQr')?.checked !== false
+          qrAndCaption: document.getElementById('featQr')?.checked !== false,
+          freeTrial14d: document.getElementById('featTrial14d')?.checked !== false
         }
       };
       const res = await fetch('/api/admin/site-config', {
