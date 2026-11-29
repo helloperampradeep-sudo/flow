@@ -225,6 +225,25 @@
       padding: 7px 12px; border-radius: 8px; font-weight: 700; font-size: 12px; text-decoration: none;
     }
 
+    /* ManyChat-Style 3-Block Pricing Cards */
+    .price-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; align-items: stretch; }
+    .price-card {
+      background: #ffffff; border: 1px solid var(--border); border-radius: 18px;
+      padding: 26px 22px; display: flex; flex-direction: column; justify-content: space-between;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .price-card:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(15,23,42,0.08); }
+    .price-card.featured {
+      border: 2px solid var(--primary);
+      background: linear-gradient(180deg, #eef2ff 0%, #ffffff 38%);
+      box-shadow: 0 16px 36px rgba(79, 70, 229, 0.14);
+    }
+    .price-num { font-size: 36px; font-weight: 800; letter-spacing: -0.03em; color: var(--text); margin: 14px 0 4px; line-height: 1.1; }
+    .price-strike { font-size: 16px; color: var(--muted); text-decoration: line-through; font-weight: 600; margin-right: 6px; }
+    .price-list { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-direction: column; gap: 10px; }
+    .price-list li { display: flex; align-items: flex-start; gap: 9px; font-size: 13.5px; color: #334155; font-weight: 500; line-height: 1.4; }
+    .price-chk { color: var(--green); font-weight: 800; flex-shrink: 0; }
+
     /* Animated Demo Stage */
     .video-frame {
       background: linear-gradient(135deg, #0f172a, #1e1b4b);
@@ -324,6 +343,7 @@
         <nav class="nav-list">
           <button class="nav-item active" data-tab="dashboard" onclick="showTab('dashboard')"><span class="nav-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span><span class="nav-label-full" data-ui-key="navHome">Home</span><span class="nav-label-short">Home</span></button>
           <button class="nav-item" data-tab="automations" onclick="showTab('automations')"><span class="nav-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span><span class="nav-label-full" data-ui-key="navFlows">Flows</span><span class="nav-label-short">Flows</span></button>
+          <button class="nav-item mob-hide" data-tab="miniweb" onclick="showTab('miniweb')"><span class="nav-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span><span class="nav-label-full">Mini Website</span><span class="nav-label-short">Site</span></button>
           <button class="nav-item" data-tab="builder" onclick="showTab('builder')"><span class="nav-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg></span><span class="nav-label-full" data-ui-key="navCreate">Create Flow</span><span class="nav-label-short">Create</span></button>
           <button class="nav-item mob-hide" data-tab="simulator" onclick="showTab('simulator')"><span class="nav-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span><span class="nav-label-full" data-ui-key="navSim">Test Simulator</span><span class="nav-label-short">Test</span></button>
           <button class="nav-item mob-hide" data-tab="demo" onclick="showTab('demo')"><span class="nav-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg></span><span class="nav-label-full" data-ui-key="navDemo">Watch Demo</span><span class="nav-label-short">Demo</span></button>
@@ -497,10 +517,10 @@
                 <div><strong>Smart Hinglish</strong></div>
                 <div class="muted" style="margin-top:3px">Catches typos &amp; "bhejo".</div>
               </div>
-              <div class="list-item" style="margin:0;cursor:pointer;background:linear-gradient(135deg,#fff,#f0f9ff)" onclick="showTab('automations')">
+              <div class="list-item" style="margin:0;cursor:pointer;background:linear-gradient(135deg,#fff,#f0f9ff)" onclick="showTab('miniweb')">
                 <div class="ico-tile">🛡️</div>
-                <div><strong>Anti-Ban &amp; Bio-Link</strong></div>
-                <div class="muted" style="margin-top:3px">Safe caps + Bio-Link page.</div>
+                <div><strong>Anti-Ban &amp; Mini Website</strong></div>
+                <div class="muted" style="margin-top:3px">Safe caps + Creator storefront.</div>
               </div>
             </div>
           </div>
@@ -527,33 +547,6 @@
 
         <!-- 2. AUTOMATIONS LIST -->
         <section id="tab-automations" class="hidden">
-          <div id="bioLinkCard" class="card" style="margin-bottom:16px;background:linear-gradient(135deg,#f5f3ff,#fdf2f8);border-color:#ddd6fe">
-            <div class="row">
-              <div>
-                <h3 style="margin:0 0 4px">🔗 Your Mini Creator Website (Better than Linktree)</h3>
-                <p class="muted" style="margin:0;font-size:13px">Showcase your products, WhatsApp &amp; active Flow links on one mobile page.</p>
-                <code id="userBioLinkUrl" style="display:inline-block;margin-top:6px;font-size:12px"></code>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button class="btn-ghost" onclick="copyText(document.getElementById('userBioLinkUrl').textContent, this)">Copy Link</button>
-                <a id="openBioLinkBtn" class="btn" href="#" target="_blank">Open Mini Site ↗</a>
-              </div>
-            </div>
-            <details style="margin-top:12px;background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 12px">
-              <summary style="cursor:pointer;font-weight:600;font-size:13px">Customize Your Mini Website &amp; Products</summary>
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:10px">
-                <div><label>Display Name / Brand</label><input id="bioTitleInp" placeholder="e.g. Pradeep | Creator" /></div>
-                <div><label>Tagline / Bio</label><input id="bioTaglineInp" placeholder="Helping creators grow &amp; monetize" /></div>
-                <div><label>WhatsApp Number</label><input id="bioWaInp" placeholder="+919876543210" /></div>
-                <div><label>YouTube / Website URL</label><input id="bioYtInp" placeholder="https://youtube.com/@..." /></div>
-              </div>
-              <label>Your Products / Courses (1 per line: <code>Title | ₹Price | https://link</code>)</label>
-              <textarea id="bioProductsInp" rows="3" placeholder="Instagram Growth Ebook | ₹499 | https://...&#10;1:1 Consultation Call | ₹1,999 | https://cal.com/..."></textarea>
-              <button class="btn" style="margin-top:10px" onclick="saveBioProfile()">Save Mini Website ✓</button>
-              <span id="bioSaveStatus" class="muted" style="margin-left:10px;font-size:12px"></span>
-            </details>
-          </div>
-
           <div class="card" style="margin-bottom:16px">
             <div class="row" style="margin-bottom:16px">
               <div>
@@ -561,6 +554,7 @@
                 <p class="muted" style="margin:0">Manage your active Comment-to-DM &amp; Follow-Gate rules.</p>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn-ghost" onclick="showTab('miniweb')">🌐 Mini Website</button>
                 <label class="btn-ghost" style="margin:0;cursor:pointer">⬆ Import CSV Flows<input type="file" accept=".csv" style="display:none" onchange="importFlowsCsv(this)" /></label>
                 <button class="btn" onclick="showTab('builder')">+ New Automation</button>
               </div>
@@ -577,6 +571,39 @@
               <button class="btn-ghost" onclick="exportCapturedLeadsCsv()">⬇ Export Leads CSV</button>
             </div>
             <div id="capturedLeadsList"><div class="muted">Sign in to view your captured DM leads.</div></div>
+          </div>
+        </section>
+
+        <!-- 2B. DEDICATED CREATOR MINI WEBSITE PAGE -->
+        <section id="tab-miniweb" class="hidden">
+          <div id="bioLinkCard" class="card" style="margin-bottom:16px;background:linear-gradient(135deg,#f5f3ff,#fdf2f8);border-color:#ddd6fe">
+            <div class="row">
+              <div>
+                <h2 style="margin:0 0 4px">Your Mini Creator Website (Better than Linktree)</h2>
+                <p class="muted" style="margin:0;font-size:13px">One mobile page for your bio, products, WhatsApp &amp; active Flow links.</p>
+                <code id="userBioLinkUrl" style="display:inline-block;margin-top:8px;font-size:12px"></code>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn-ghost" onclick="copyText(document.getElementById('userBioLinkUrl').textContent, this)">Copy Link</button>
+                <a id="openBioLinkBtn" class="btn" href="#" target="_blank">Open Live Mini Site ↗</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0">Customize Your Mini Website &amp; Products</h3>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px">
+              <div><label>Display Name / Brand</label><input id="bioTitleInp" placeholder="e.g. Pradeep | Creator" /></div>
+              <div><label>Tagline / Bio</label><input id="bioTaglineInp" placeholder="Helping creators grow &amp; monetize" /></div>
+              <div><label>WhatsApp Number</label><input id="bioWaInp" placeholder="+919876543210" /></div>
+              <div><label>YouTube / Website URL</label><input id="bioYtInp" placeholder="https://youtube.com/@..." /></div>
+            </div>
+            <label>Featured Products / Courses (1 per line: <code>Title | ₹Price | https://link</code>)</label>
+            <textarea id="bioProductsInp" rows="4" placeholder="Instagram Growth Ebook | ₹499 | https://...&#10;1:1 Consultation Call | ₹1,999 | https://cal.com/..."></textarea>
+            <div style="margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+              <button class="btn" onclick="saveBioProfile()">Save &amp; Publish Mini Website ✓</button>
+              <span id="bioSaveStatus" class="muted" style="font-size:13px"></span>
+            </div>
           </div>
         </section>
 
@@ -894,54 +921,54 @@
             </div>
 
             <!-- 3-BLOCK MANYCHAT-STYLE PRICING GRID -->
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;align-items:stretch">
-              <div class="list-item" style="margin:0;padding:22px;display:flex;flex-direction:column;justify-content:space-between">
+            <div class="price-grid">
+              <div class="price-card">
                 <div>
-                  <div class="row"><strong style="font-size:16px">Free</strong><span class="pill">Starter</span></div>
-                  <div class="muted" style="font-size:12px;margin-top:4px">Start automating for free</div>
-                  <div class="stat-val" style="font-size:30px;margin:14px 0 12px">₹0<span class="muted" style="font-size:13px">/mo</span></div>
-                  <div class="muted" style="font-size:13px;line-height:1.8">
-                    ✓ Up to 100 DMs / month<br/>
-                    ✓ 14-Day Free Pro Trial on IG Connect<br/>
-                    ✓ Core Comment-to-DM<br/>
-                    ✓ Mini Creator Website (/u/handle)
-                  </div>
+                  <div class="row"><strong style="font-size:18px">Free</strong><span class="pill">Starter</span></div>
+                  <div class="muted" style="font-size:13px;margin-top:4px">Start automating for free</div>
+                  <div class="price-num">₹0<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
+                  <ul class="price-list">
+                    <li><span class="price-chk">✓</span><span>Up to 100 DMs / month</span></li>
+                    <li><span class="price-chk">✓</span><span>14-Day Free Pro Trial on IG Connect</span></li>
+                    <li><span class="price-chk">✓</span><span>Core Comment-to-DM</span></li>
+                    <li><span class="price-chk">✓</span><span>Free Mini Creator Website</span></li>
+                  </ul>
                 </div>
-                <button class="btn-ghost" style="margin-top:18px;width:100%" onclick="handleFreePlanClick()">Start for Free</button>
+                <button class="btn-ghost" style="margin-top:22px;width:100%;padding:11px" onclick="handleFreePlanClick()">Start for Free</button>
               </div>
 
-              <div class="list-item" style="margin:0;padding:22px;border:2px solid var(--primary);background:var(--primary-soft);display:flex;flex-direction:column;justify-content:space-between">
+              <div class="price-card featured">
                 <div>
-                  <div class="row"><strong style="font-size:16px;color:var(--primary)">Creator Pro</strong><span class="pill live">Most Popular</span></div>
-                  <div class="muted" style="font-size:12px;margin-top:4px">Unlimited DMs for growing creators</div>
-                  <div id="planProTitle" class="stat-val" style="font-size:30px;margin:14px 0 12px"><span style="text-decoration:line-through;color:var(--muted);font-size:16px;margin-right:6px">₹1,199</span>₹699<span class="muted" style="font-size:13px">/mo</span></div>
-                  <div class="muted" style="font-size:13px;line-height:1.8">
-                    ✓ 1 Instagram Account<br/>
-                    ✓ Unlimited Comment &amp; DM Triggers<br/>
-                    ✓ Follow-Gate Follower Growth<br/>
-                    ✓ PDF Hosting &amp; Lead Capture<br/>
-                    ✓ Auto Follow-Up Reminders<br/>
-                    ✓ No Flow Watermark
-                  </div>
+                  <div class="row"><strong style="font-size:18px;color:var(--primary)">Creator Pro</strong><span class="pill live">Most Popular</span></div>
+                  <div class="muted" style="font-size:13px;margin-top:4px">Unlimited DMs for growing creators</div>
+                  <div id="planProTitle" class="price-num"><span class="price-strike">₹1,199</span>₹699<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
+                  <ul class="price-list">
+                    <li><span class="price-chk">✓</span><span>1 Instagram Account</span></li>
+                    <li><span class="price-chk">✓</span><span>Unlimited Comment &amp; DM Triggers</span></li>
+                    <li><span class="price-chk">✓</span><span>Follow-Gate Follower Growth</span></li>
+                    <li><span class="price-chk">✓</span><span>PDF Hosting &amp; Lead Capture</span></li>
+                    <li><span class="price-chk">✓</span><span>Auto Follow-Up Reminders</span></li>
+                    <li><span class="price-chk">✓</span><span>No Flow Watermark</span></li>
+                  </ul>
                 </div>
-                <button class="btn" style="margin-top:18px;width:100%;justify-content:center" onclick="startCheckout('pro')">Upgrade to Pro</button>
+                <button class="btn" style="margin-top:22px;width:100%;justify-content:center;padding:12px" onclick="startCheckout('pro')">Upgrade to Pro</button>
               </div>
 
-              <div class="list-item" style="margin:0;padding:22px;display:flex;flex-direction:column;justify-content:space-between">
+              <div class="price-card">
                 <div>
-                  <div class="row"><strong style="font-size:16px">Agency</strong><span class="pill">Best Value</span></div>
-                  <div class="muted" style="font-size:12px;margin-top:4px">Manage multiple client accounts</div>
-                  <div id="planAgencyTitle" class="stat-val" style="font-size:30px;margin:14px 0 12px"><span style="text-decoration:line-through;color:var(--muted);font-size:16px;margin-right:6px">₹2,999</span>₹2,499<span class="muted" style="font-size:13px">/mo</span></div>
-                  <div class="muted" style="font-size:13px;line-height:1.8">
-                    ✓ Up to 5 Instagram Accounts<br/>
-                    ✓ Everything in Creator Pro<br/>
-                    ✓ Inbound DM &amp; Story Bots<br/>
-                    ✓ Webhook / Pabbly / Zapier Push<br/>
-                    ✓ Bulk CSV Flow Importer<br/>
-                    ✓ Priority Support
-                  </div>
+                  <div class="row"><strong style="font-size:18px">Agency</strong><span class="pill">Best Value</span></div>
+                  <div class="muted" style="font-size:13px;margin-top:4px">Manage multiple client accounts</div>
+                  <div id="planAgencyTitle" class="price-num"><span class="price-strike">₹2,999</span>₹2,499<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
+                  <ul class="price-list">
+                    <li><span class="price-chk">✓</span><span>Up to 5 Instagram Accounts</span></li>
+                    <li><span class="price-chk">✓</span><span>Everything in Creator Pro</span></li>
+                    <li><span class="price-chk">✓</span><span>Inbound DM &amp; Story Bots</span></li>
+                    <li><span class="price-chk">✓</span><span>Webhook / Pabbly / Zapier Push</span></li>
+                    <li><span class="price-chk">✓</span><span>Bulk CSV Flow Importer</span></li>
+                    <li><span class="price-chk">✓</span><span>Priority Support</span></li>
+                  </ul>
                 </div>
-                <button class="btn-ghost" style="margin-top:18px;width:100%" onclick="startCheckout('agency')">Upgrade to Agency</button>
+                <button class="btn-ghost" style="margin-top:22px;width:100%;padding:11px" onclick="startCheckout('agency')">Upgrade to Agency</button>
               </div>
             </div>
 
@@ -1181,6 +1208,7 @@
     const TAB_TITLES = {
       dashboard: 'Home',
       automations: 'Flows',
+      miniweb: 'Mini Website',
       builder: 'Create Flow',
       simulator: 'Test Simulator',
       demo: 'Watch Demo',
@@ -1322,11 +1350,11 @@
       const proTitle = document.getElementById('planProTitle');
       const agTitle = document.getElementById('planAgencyTitle');
       if (proTitle) proTitle.innerHTML = billingCycle === 'annual'
-        ? `Creator Pro — <span style="text-decoration:line-through;color:var(--muted)">₹${proP * 12}</span> ₹${proP * 10}/yr`
-        : `Creator Pro — <span style="text-decoration:line-through;color:var(--muted)">₹${state.settings?.proStrikeInr || 1199}</span> ₹${proP}/mo`;
+        ? `<span class="price-strike">₹${proP * 12}</span>₹${proP * 10}<span class="muted" style="font-size:14px;font-weight:600">/yr</span>`
+        : `<span class="price-strike">₹${state.settings?.proStrikeInr || 1199}</span>₹${proP}<span class="muted" style="font-size:14px;font-weight:600">/mo</span>`;
       if (agTitle) agTitle.innerHTML = billingCycle === 'annual'
-        ? `Agency — <span style="text-decoration:line-through;color:var(--muted)">₹${agP * 12}</span> ₹${agP * 10}/yr`
-        : `Agency — <span style="text-decoration:line-through;color:var(--muted)">₹${state.settings?.agencyStrikeInr || 2999}</span> ₹${agP}/mo`;
+        ? `<span class="price-strike">₹${agP * 12}</span>₹${agP * 10}<span class="muted" style="font-size:14px;font-weight:600">/yr</span>`
+        : `<span class="price-strike">₹${state.settings?.agencyStrikeInr || 2999}</span>₹${agP}<span class="muted" style="font-size:14px;font-weight:600">/mo</span>`;
     }
 
     async function importFlowsCsv(input) {
