@@ -382,26 +382,40 @@ async function sendInstagramGraphReply({ accessToken, commentId, recipientId, ig
     ? `https://${host}/v21.0/${encodeURIComponent(igAccountId || 'me')}/messages`
     : `https://${host}/v21.0/${encodeURIComponent(commentId)}/replies`;
 
+  let finalText = String(text || '');
+  if (Array.isArray(buttons) && buttons.length) {
+    const urlLines = buttons
+      .filter((b) => b.type === 'web_url' && b.url)
+      .map((b) => `👉 ${b.title || 'Open'}: ${b.url}`);
+    if (urlLines.length && !urlLines.some((u) => finalText.includes(u))) {
+      finalText += `\n\n${urlLines.join('\n')}`;
+    }
+    const hasPostback = buttons.some((b) => b.type === 'postback');
+    if (hasPostback && !/followed/i.test(finalText.split('\n').pop())) {
+      finalText += `\n(On laptop/web, reply "FOLLOWED" after following to unlock!)`;
+    }
+  }
+
   const messageObj = Array.isArray(buttons) && buttons.length
     ? {
         attachment: {
           type: 'template',
           payload: {
             template_type: 'button',
-            text,
+            text: finalText,
             buttons
           }
         }
       }
-    : { text };
+    : { text: finalText };
 
   const payload = isPrivateReply
     ? { recipient: { comment_id: commentId }, message: messageObj }
     : commentId
-    ? { message: text }
+    ? { message: finalText }
     : { recipient: { id: recipientId }, message: messageObj };
 
-  const resp = await fetch(endpoint, {
+  let resp = await fetch(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -412,6 +426,17 @@ async function sendInstagramGraphReply({ accessToken, commentId, recipientId, ig
   if (!resp.ok) {
     const errText = await resp.text().catch(() => '');
     console.error('Meta API error:', endpoint, resp.status, errText);
+    // Fallback to plain text DM if Meta rejects button template on this thread
+    if (Array.isArray(buttons) && buttons.length && (!commentId || isPrivateReply)) {
+      const fallbackPayload = isPrivateReply
+        ? { recipient: { comment_id: commentId }, message: { text: finalText } }
+        : { recipient: { id: recipientId }, message: { text: finalText } };
+      resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify(fallbackPayload)
+      }).catch(() => resp);
+    }
   }
   return { ok: resp.ok, status: resp.status, simulated: false };
 }
