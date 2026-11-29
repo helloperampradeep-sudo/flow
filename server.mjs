@@ -1364,8 +1364,12 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/instagram/media' && req.method === 'GET') {
     const db = loadDb();
     const user = getSessionUser(req, db);
-    const token = user?.igAccessToken || db.settings.igAccessToken;
-    const igAccountId = user?.igBusinessAccountId || db.settings.igBusinessAccountId;
+    const token = user
+      ? (user.igAccessToken || (user.role === 'admin' ? db.settings.igAccessToken : ''))
+      : db.settings.igAccessToken;
+    const igAccountId = user
+      ? (user.igBusinessAccountId || (user.role === 'admin' ? db.settings.igBusinessAccountId : ''))
+      : db.settings.igBusinessAccountId;
     if (!token) {
       return sendJson(res, 200, { connected: false, media: [] });
     }
@@ -1390,7 +1394,7 @@ const server = http.createServer(async (req, res) => {
         if (igResp.ok && !igData.error) {
           if (igData.username) {
             if (user) user.igUsername = igData.username;
-            db.settings.igUsername = igData.username;
+            if (!user || user.role === 'admin') db.settings.igUsername = igData.username;
             saveDb(db);
           }
           return sendJson(res, 200, { connected: true, media: igData.media?.data || [] });
@@ -1398,28 +1402,34 @@ const server = http.createServer(async (req, res) => {
       }
 
       const pagesResp = await fetch(
-        `https://graph.facebook.com/v21.0/me/accounts?fields=name,access_token,instagram_business_account{id,username,media.limit(12){${fields}}}&access_token=${encodeURIComponent(token)}`
+        `https://graph.facebook.com/v21.0/me/accounts?fields=name,access_token,instagram_business_account{id,username,media.limit(12){${fields}}},connected_instagram_account{id,username,media.limit(12){${fields}}}&access_token=${encodeURIComponent(token)}`
       );
       const pagesData = await pagesResp.json();
-      const linkedPage = (pagesData.data || []).find((p) => p.instagram_business_account);
-      if (linkedPage?.instagram_business_account) {
-        const ig = linkedPage.instagram_business_account;
+      const pages = pagesData.data || [];
+      const linkedPage = pages.find((p) => p.instagram_business_account || p.connected_instagram_account);
+      const ig = linkedPage?.instagram_business_account || linkedPage?.connected_instagram_account;
+      if (ig) {
         if (user) {
           user.igBusinessAccountId = ig.id;
           if (ig.username) user.igUsername = ig.username;
         }
-        db.settings.igBusinessAccountId = ig.id;
-        if (ig.username) db.settings.igUsername = ig.username;
+        if (!user || user.role === 'admin') {
+          db.settings.igBusinessAccountId = ig.id;
+          if (ig.username) db.settings.igUsername = ig.username;
+        }
         saveDb(db);
         return sendJson(res, 200, { connected: true, media: ig.media?.data || [] });
       }
       if (pagesData.error) {
         return sendJson(res, 200, { connected: true, media: [], error: pagesData.error.message });
       }
+      const pageNames = pages.map((p) => p.name).filter(Boolean).join(', ');
       return sendJson(res, 200, {
         connected: true,
         media: [],
-        error: 'No Instagram Professional account linked to your Facebook Page yet.'
+        error: pages.length
+          ? `Found Page (${pageNames}), but Meta shows no Instagram Professional (Business/Creator) account linked to it. Link IG in Facebook Page Settings -> Linked Accounts, or click Switch / Disconnect IG and select your IG account in the Meta popup.`
+          : 'Meta returned 0 Facebook Pages for this login. Click Switch / Disconnect IG, reconnect, and check all Pages & Instagram permissions in the Meta popup.'
       });
     } catch (err) {
       return sendJson(res, 200, { connected: true, media: [], error: err.message });
