@@ -1923,7 +1923,7 @@
         return `
           <div class="media-card ${isSel ? 'selected' : ''}" onclick="selectIgPost('${m.id}', '${escapeHtml(cap).replaceAll("'", '')}')">
             ${isSel ? '<div class="media-check">✓</div>' : ''}
-            ${img ? `<img src="${escapeHtml(img)}" alt="Post" />` : '<div style="height:92px;display:grid;place-items:center;background:#f1f5f9">Post</div>'}
+            ${img ? `<img src="${escapeHtml(img)}" referrerpolicy="no-referrer" alt="Post" />` : '<div style="height:92px;display:grid;place-items:center;background:#f1f5f9">Post</div>'}
             <div class="media-cap">${escapeHtml(cap)}</div>
           </div>
         `;
