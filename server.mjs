@@ -233,13 +233,41 @@ function verifyToken(token) {
   }
 }
 
+function enforcePlanAndQuota(db, user) {
+  if (!user) return;
+  let changed = false;
+  const now = new Date();
+  const monthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  if (user.dmsMonthKey !== monthKey) {
+    user.dmsMonthKey = monthKey;
+    user.dmsThisMonth = 0;
+    changed = true;
+  }
+  if (
+    user.plan &&
+    user.plan !== 'free' &&
+    user.plan !== 'owner_free' &&
+    user.role !== 'admin' &&
+    user.planEndDate &&
+    new Date(user.planEndDate).getTime() < now.getTime()
+  ) {
+    user.plan = 'free';
+    user.priceInr = 0;
+    user.planEndDate = '';
+    changed = true;
+  }
+  if (changed) saveDb(db);
+}
+
 function getSessionUser(req, db) {
   const cookieHeader = req.headers.cookie || '';
   const match = cookieHeader.match(/(?:^|;\s*)flow_session=([^;]+)/);
   if (!match) return null;
   const payload = verifyToken(decodeURIComponent(match[1]));
   if (!payload?.id) return null;
-  return db.users.find((u) => u.id === payload.id) || null;
+  const u = db.users.find((u) => u.id === payload.id) || null;
+  if (u) enforcePlanAndQuota(db, u);
+  return u;
 }
 
 function sanitizeUser(u) {
@@ -510,6 +538,7 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
   }
 
   const owner = db.users.find((u) => u.id === (rule.userId || targetUserId));
+  if (owner) enforcePlanAndQuota(db, owner);
   const ownerPlan = owner?.plan || 'free';
   const monthlyDms = owner?.dmsThisMonth || 0;
   if (ownerPlan === 'free' && monthlyDms >= 100 && !ruleId) {
