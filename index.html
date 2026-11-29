@@ -590,19 +590,56 @@
             </div>
           </div>
 
-          <div class="card">
-            <h3 style="margin-top:0">Customize Your Mini Website &amp; Products</h3>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px">
-              <div><label>Display Name / Brand</label><input id="bioTitleInp" placeholder="e.g. Pradeep | Creator" /></div>
-              <div><label>Tagline / Bio</label><input id="bioTaglineInp" placeholder="Helping creators grow &amp; monetize" /></div>
-              <div><label>WhatsApp Number</label><input id="bioWaInp" placeholder="+919876543210" /></div>
-              <div><label>YouTube / Website URL</label><input id="bioYtInp" placeholder="https://youtube.com/@..." /></div>
+          <div class="card" style="margin-bottom:16px">
+            <div class="row" style="margin-bottom:8px">
+              <strong style="font-size:14px">1-Click Mini Website Templates</strong>
+              <span class="muted" style="font-size:12px">Pick a starter layout &amp; customize</span>
             </div>
-            <label>Featured Products / Courses (1 per line: <code>Title | ₹Price | https://link</code>)</label>
-            <textarea id="bioProductsInp" rows="4" placeholder="Instagram Growth Ebook | ₹499 | https://...&#10;1:1 Consultation Call | ₹1,999 | https://cal.com/..."></textarea>
-            <div style="margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-              <button class="btn" onclick="saveBioProfile()">Save &amp; Publish Mini Website ✓</button>
-              <span id="bioSaveStatus" class="muted" style="font-size:13px"></span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn-ghost" onclick="applyMiniWebTemplate('creator')">Creator &amp; Influencer</button>
+              <button class="btn-ghost" onclick="applyMiniWebTemplate('coach')">Coach / Consultant</button>
+              <button class="btn-ghost" onclick="applyMiniWebTemplate('ecom')">D2C / E-Commerce</button>
+              <button class="btn-ghost" onclick="applyMiniWebTemplate('agency')">Agency / Freelancer</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <h3 style="margin-top:0">Customize Your Mini Website</h3>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">
+                <div><label>Display Name / Brand</label><input id="bioTitleInp" placeholder="e.g. Pradeep | Creator" oninput="updateMiniWebPreview()" /></div>
+                <div><label>Tagline / Bio</label><input id="bioTaglineInp" placeholder="Helping creators grow &amp; monetize" oninput="updateMiniWebPreview()" /></div>
+                <div><label>WhatsApp Number</label><input id="bioWaInp" placeholder="+919876543210" oninput="updateMiniWebPreview()" /></div>
+                <div><label>YouTube / Website URL</label><input id="bioYtInp" placeholder="https://youtube.com/@..." oninput="updateMiniWebPreview()" /></div>
+                <div>
+                  <label>Website Theme</label>
+                  <select id="bioThemeSel" onchange="updateMiniWebPreview()">
+                    <option value="indigo">Midnight Indigo</option>
+                    <option value="sunset">Rose Sunset</option>
+                    <option value="emerald">Emerald Pro</option>
+                    <option value="light">Clean Light</option>
+                  </select>
+                </div>
+                <div style="display:flex;align-items:flex-end">
+                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0 0 8px">
+                    <input type="checkbox" id="bioLeadFormChk" checked style="width:auto" onchange="updateMiniWebPreview()" />
+                    <span>Show Lead Capture Form</span>
+                  </label>
+                </div>
+              </div>
+              <label>Featured Products / Courses (1 per line: <code>Title | ₹Price | https://link</code>)</label>
+              <textarea id="bioProductsInp" rows="4" placeholder="Instagram Growth Ebook | ₹499 | https://...&#10;1:1 Consultation Call | ₹1,999 | https://cal.com/..." oninput="updateMiniWebPreview()"></textarea>
+              <div style="margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+                <button class="btn" onclick="saveBioProfile()">Save &amp; Publish Mini Website ✓</button>
+                <span id="bioSaveStatus" class="muted" style="font-size:13px"></span>
+              </div>
+            </div>
+
+            <div>
+              <div class="card" style="position:sticky;top:84px">
+                <h3 style="margin-top:0">Live Mini Website Preview</h3>
+                <div id="miniWebPhonePreview" class="phone" style="min-height:430px;padding:18px;text-align:center;overflow-y:auto"></div>
+              </div>
             </div>
           </div>
         </section>
@@ -1513,10 +1550,59 @@
         if (document.getElementById('bioTaglineInp')) document.getElementById('bioTaglineInp').value = bp.bioTagline || '';
         if (document.getElementById('bioWaInp')) document.getElementById('bioWaInp').value = bp.whatsapp || '';
         if (document.getElementById('bioYtInp')) document.getElementById('bioYtInp').value = bp.youtubeUrl || '';
+        if (document.getElementById('bioThemeSel')) document.getElementById('bioThemeSel').value = bp.theme || 'indigo';
+        if (document.getElementById('bioLeadFormChk')) document.getElementById('bioLeadFormChk').checked = bp.leadFormEnabled !== false;
         if (document.getElementById('bioProductsInp')) {
           document.getElementById('bioProductsInp').value = (bp.products || []).map((p) => `${p.title} | ${p.price} | ${p.url}`).join('\n');
         }
       }
+      updateMiniWebPreview();
+    }
+
+    function applyMiniWebTemplate(type) {
+      const map = {
+        creator: { title: 'Your Creator Name', tag: 'Reels Growth • Brand Collabs • Free Guides', theme: 'sunset', prods: 'Viral Reels Checklist | Free | https://flow.hancreative.in\nBrand Collab Media Kit | ₹999 | https://hancreative.in' },
+        coach: { title: 'Coach & Mentor', tag: 'Helping 500+ students scale with Instagram', theme: 'indigo', prods: '1:1 Strategy Call (30 min) | ₹1,999 | https://cal.com/\nComplete Growth Masterclass | ₹4,999 | https://hancreative.in' },
+        ecom: { title: 'Your D2C Store', tag: 'Trending Products • Pan-India Shipping', theme: 'emerald', prods: 'Best Seller Bundle (20% OFF) | ₹1,499 | https://hancreative.in\nOrder on WhatsApp | Direct | https://wa.me/' },
+        agency: { title: 'HanCreative Agency', tag: 'Done-for-You Meta Ads & IG Automation', theme: 'indigo', prods: 'Free 5-Day Ad Setup | ₹0 Setup | https://hancreative.in\nMonthly Growth Retainer | ₹14,999/mo | https://hancreative.in' }
+      };
+      const t = map[type];
+      if (!t) return;
+      document.getElementById('bioTitleInp').value = t.title;
+      document.getElementById('bioTaglineInp').value = t.tag;
+      document.getElementById('bioThemeSel').value = t.theme;
+      document.getElementById('bioProductsInp').value = t.prods;
+      document.getElementById('bioLeadFormChk').checked = true;
+      updateMiniWebPreview();
+    }
+
+    function updateMiniWebPreview() {
+      const box = document.getElementById('miniWebPhonePreview');
+      if (!box) return;
+      const themes = {
+        indigo: 'linear-gradient(160deg,#0f172a,#1e1b4b,#500724)',
+        sunset: 'linear-gradient(160deg,#4c0519,#831843,#7c2d12)',
+        emerald: 'linear-gradient(160deg,#022c22,#064e3b,#0f172a)',
+        light: '#f8fafc'
+      };
+      const thKey = document.getElementById('bioThemeSel')?.value || 'indigo';
+      const isLight = thKey === 'light';
+      box.style.background = themes[thKey] || themes.indigo;
+      box.style.color = isLight ? '#0f172a' : '#fff';
+      const title = document.getElementById('bioTitleInp')?.value.trim() || (state.settings?.igUsername ? '@' + state.settings.igUsername : 'Your Brand');
+      const tag = document.getElementById('bioTaglineInp')?.value.trim() || 'Official Links, Products & Resources';
+      const pic = state.settings?.igProfilePic || '';
+      const av = pic
+        ? `<img src="${escapeHtml(pic)}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;margin:0 auto 8px;border:2px solid #ec4899" />`
+        : `<div style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#4f46e5,#ec4899);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;margin:0 auto 8px">${escapeHtml(title.slice(0,1).toUpperCase())}</div>`;
+      const prods = (document.getElementById('bioProductsInp')?.value || '').split(/\n+/).map((l) => l.trim()).filter(Boolean).slice(0, 3).map((l) => {
+        const p = l.split('|').map((s) => s.trim());
+        return `<div style="background:${isLight ? '#fff' : 'rgba(255,255,255,.1)'};border:1px solid ${isLight ? '#e2e8f0' : 'rgba(255,255,255,.18)'};border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;text-align:left;font-size:12px"><div><b>${escapeHtml(p[0])}</b><div style="opacity:.7;font-size:11px">${escapeHtml(p[1] || '')}</div></div><span style="color:${isLight ? '#4f46e5' : '#f9a8d4'};font-weight:700">Get →</span></div>`;
+      }).join('');
+      const lf = document.getElementById('bioLeadFormChk')?.checked !== false
+        ? `<div style="background:${isLight ? '#fff' : 'rgba(255,255,255,.08)'};border:1px solid ${isLight ? '#e2e8f0' : 'rgba(255,255,255,.15)'};border-radius:10px;padding:10px;margin-top:8px;font-size:11px"><b>Get Updates &amp; Freebies</b><div style="background:${isLight ? '#f1f5f9' : '#0f172a'};padding:7px;border-radius:6px;margin:6px 0;opacity:.75">Your WhatsApp or Email</div><div style="background:linear-gradient(135deg,#4f46e5,#ec4899);color:#fff;padding:7px;border-radius:6px;font-weight:700">Connect With Me →</div></div>`
+        : '';
+      box.innerHTML = `${av}<div style="font-weight:800;font-size:16px">${escapeHtml(title)}</div><div style="font-size:12px;opacity:.75;margin:3px 0 14px">${escapeHtml(tag)}</div>${prods || '<div style="opacity:.6;font-size:12px;margin:12px 0">Add products or use a template above</div>'}${lf}`;
     }
 
     async function saveBioProfile() {
@@ -1534,6 +1620,8 @@
           bioTagline: document.getElementById('bioTaglineInp')?.value || '',
           whatsapp: document.getElementById('bioWaInp')?.value || '',
           youtubeUrl: document.getElementById('bioYtInp')?.value || '',
+          theme: document.getElementById('bioThemeSel')?.value || 'indigo',
+          leadFormEnabled: document.getElementById('bioLeadFormChk')?.checked !== false,
           products
         })
       });
