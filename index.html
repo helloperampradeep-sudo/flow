@@ -1312,7 +1312,7 @@
         amount: data.order.amount,
         currency: 'INR',
         name: 'Flow',
-        description: plan === 'agency' ? 'Agency Plan (₹2,499/mo)' : 'Creator Pro Plan (₹699/mo)',
+        description: (plan === 'agency' ? 'Agency Plan' : 'Creator Pro Plan') + (billingCycle === 'annual' ? ' (Annual)' : ' (Monthly)'),
         order_id: data.order.id,
         handler: async function (response) {
           const vRes = await fetch('/api/billing/verify', {
@@ -1519,6 +1519,7 @@
       if (document.getElementById('openBioLinkBtn')) document.getElementById('openBioLinkBtn').href = bioUrl;
 
       applyUiTexts(state.settings.uiTexts || {}, state.settings.brandName);
+      setBillingCycle(billingCycle);
       renderRules();
       renderLogs();
       if (currentUser) loadCapturedLeads();
