@@ -281,6 +281,7 @@ function sanitizeUser(u) {
     priceInr: u.priceInr ?? PLAN_PRICES[u.plan] ?? 0,
     planStartDate: u.planStartDate || u.createdAt || '',
     planEndDate: u.planEndDate || '',
+    bioProfile: u.bioProfile || { bioTitle: '', bioTagline: '', whatsapp: '', youtubeUrl: '', products: [] },
     igConnected: Boolean(u.igConnected),
     igUsername: u.igUsername || '',
     loginCount: u.loginCount || 0,
@@ -1231,6 +1232,8 @@ const server = http.createServer(async (req, res) => {
         razorpayKeySecret: (body.razorpayKeySecret && body.razorpayKeySecret !== '••••••••')
           ? String(body.razorpayKeySecret).trim()
           : (db.settings.razorpayKeySecret || ''),
+        razorpayProPlanId: body.razorpayProPlanId !== undefined ? String(body.razorpayProPlanId).trim() : (db.settings.razorpayProPlanId || ''),
+        razorpayAgencyPlanId: body.razorpayAgencyPlanId !== undefined ? String(body.razorpayAgencyPlanId).trim() : (db.settings.razorpayAgencyPlanId || ''),
         geminiApiKey: (body.geminiApiKey && body.geminiApiKey !== '••••••••')
           ? String(body.geminiApiKey).trim()
           : (db.settings.geminiApiKey || ''),
@@ -1351,7 +1354,35 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
-  // Public Creator Mini Bio-Link Page (/u/:handle)
+  // Save Creator Mini Website / Bio-Link Storefront
+  if (pathname === '/api/bio-profile' && req.method === 'POST') {
+    try {
+      const db = loadDb();
+      const user = getSessionUser(req, db);
+      if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
+      const body = await readBody(req);
+      const products = Array.isArray(body.products)
+        ? body.products.slice(0, 12).map((p) => ({
+            title: String(p.title || '').trim(),
+            price: String(p.price || '').trim(),
+            url: String(p.url || '').trim()
+          })).filter((p) => p.title && p.url)
+        : [];
+      user.bioProfile = {
+        bioTitle: String(body.bioTitle || '').trim(),
+        bioTagline: String(body.bioTagline || '').trim(),
+        whatsapp: String(body.whatsapp || '').replace(/[^0-9+]/g, '').trim(),
+        youtubeUrl: String(body.youtubeUrl || '').trim(),
+        products
+      };
+      saveDb(db);
+      return sendJson(res, 200, { ok: true, bioProfile: user.bioProfile });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  // Public Creator Mini Website & Storefront (/u/:handle)
   if (pathname.startsWith('/u/') && req.method === 'GET') {
     const db = loadDb();
     if (db.settings.features?.bioLink === false) {
@@ -1366,11 +1397,24 @@ const server = http.createServer(async (req, res) => {
       ? db.rules.filter((r) => r.active && r.userId === creator.id && r.ctaUrl)
       : db.rules.filter((r) => r.active && r.ctaUrl).slice(0, 8));
     const escHtml = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-    const title = creator?.igUsername ? `@${creator.igUsername}` : (creator?.name || (db.settings.brandName || 'Flow'));
+    const bp = creator?.bioProfile || {};
+    const title = bp.bioTitle || (creator?.igUsername ? `@${creator.igUsername}` : (creator?.name || (db.settings.brandName || 'Flow')));
+    const subtitle = bp.bioTagline || 'Official Links, Products & Resources';
+    const avatarHtml = creator?.igProfilePic
+      ? `<img src="${escHtml(creator.igProfilePic)}" alt="${escHtml(title)}" style="width:84px;height:84px;border-radius:50%;object-fit:cover;border:3px solid #ec4899;margin:0 auto 12px;display:block" />`
+      : `<div class="avatar">${escHtml(title.replace('@','').slice(0,1).toUpperCase())}</div>`;
+    const socials = [
+      bp.whatsapp ? `<a class="chip" href="https://wa.me/${escHtml(bp.whatsapp.replace(/^\+/, ''))}" target="_blank" rel="noopener">WhatsApp</a>` : '',
+      bp.youtubeUrl ? `<a class="chip" href="${escHtml(bp.youtubeUrl)}" target="_blank" rel="noopener">YouTube</a>` : '',
+      creator?.igUsername ? `<a class="chip" href="https://instagram.com/${escHtml(creator.igUsername)}" target="_blank" rel="noopener">Instagram</a>` : ''
+    ].filter(Boolean).join('');
+    const productsHtml = (bp.products || []).length
+      ? `<div class="sec">Featured Products &amp; Services</div>` + bp.products.map((p) => `<a class="card prod" href="${escHtml(p.url)}" target="_blank" rel="noopener"><span><b>${escHtml(p.title)}</b>${p.price ? `<div style="font-size:12px;color:#a5b4fc;margin-top:2px">${escHtml(p.price)}</div>` : ''}</span><span class="cta">Get Now →</span></a>`).join('')
+      : '';
     const linksHtml = rules.length
-      ? rules.map((r) => `<a class="card" href="/r/${escHtml(r.id)}" target="_blank" rel="noopener"><span>${escHtml(r.name)}</span><span class="cta">${escHtml(r.ctaLabel || 'Open')} →</span></a>`).join('')
-      : '<p style="color:#a1a1b5">No active links yet.</p>';
-    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(title)} • Links</title><style>body{margin:0;min-height:100vh;background:linear-gradient(160deg,#0f0b1f,#1a1135);color:#fff;font-family:Inter,system-ui,sans-serif;display:flex;justify-content:center;padding:40px 16px}.wrap{width:100%;max-width:440px;text-align:center}.avatar{width:76px;height:76px;border-radius:50%;background:linear-gradient(135deg,#7c5cff,#ff4d8d);display:grid;place-items:center;font-size:30px;font-weight:800;margin:0 auto 14px}.card{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:15px 18px;margin-bottom:12px;color:#fff;text-decoration:none;font-weight:600;transition:.15s}.card:hover{transform:translateY(-2px);border-color:#7c5cff}.cta{color:#a896ff;font-size:13px}</style></head><body><div class="wrap"><div class="avatar">${escHtml(title.replace('@','').slice(0,1).toUpperCase())}</div><h1 style="margin:0 0 6px;font-size:22px">${escHtml(title)}</h1><p style="margin:0 0 24px;color:#b2b4d0;font-size:14px">Official Links &amp; Free Resources</p>${linksHtml}<p style="margin-top:28px;font-size:12px;color:#7e809f">Powered by ${escHtml(db.settings.brandName || 'Flow')}</p></div></body></html>`;
+      ? `<div class="sec">Free Resources &amp; Links</div>` + rules.map((r) => `<a class="card" href="/r/${escHtml(r.id)}" target="_blank" rel="noopener"><span>${escHtml(r.name)}</span><span class="cta">${escHtml(r.ctaLabel || 'Open')} →</span></a>`).join('')
+      : (!productsHtml ? '<p style="color:#a1a1b5">No active links yet.</p>' : '');
+    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(title)}</title><style>body{margin:0;min-height:100vh;background:linear-gradient(160deg,#0f172a,#1e1b4b,#500724);color:#fff;font-family:Inter,system-ui,sans-serif;display:flex;justify-content:center;padding:36px 16px}.wrap{width:100%;max-width:460px;text-align:center}.avatar{width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#4f46e5,#ec4899);display:grid;place-items:center;font-size:30px;font-weight:800;margin:0 auto 12px}.chips{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px 0 22px}.chip{background:rgba(255,255,255,.12);color:#fff;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:600;text-decoration:none;border:1px solid rgba(255,255,255,.18)}.sec{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#cbd5e1;margin:18px 0 8px;font-weight:700}.card{display:flex;justify-content:space-between;align-items:center;text-align:left;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:15px 18px;margin-bottom:10px;color:#fff;text-decoration:none;font-weight:600;transition:.15s}.card.prod{background:linear-gradient(135deg,rgba(79,70,229,.28),rgba(236,72,153,.22));border-color:rgba(165,180,252,.4)}.card:hover{transform:translateY(-2px);border-color:#ec4899}.cta{color:#f9a8d4;font-size:13px;white-space:nowrap;margin-left:10px}</style></head><body><div class="wrap">${avatarHtml}<h1 style="margin:0 0 6px;font-size:22px">${escHtml(title)}</h1><p style="margin:0;color:#cbd5e1;font-size:14px">${escHtml(subtitle)}</p>${socials ? `<div class="chips">${socials}</div>` : '<div style="height:18px"></div>'}${productsHtml}${linksHtml}<p style="margin-top:28px;font-size:12px;color:#94a3b8">Powered by <a href="https://flow.hancreative.in" style="color:#a5b4fc;text-decoration:none">${escHtml(db.settings.brandName || 'Flow')}</a></p></div></body></html>`;
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(html);
   }
@@ -1478,6 +1522,25 @@ const server = http.createServer(async (req, res) => {
         });
       }
       const auth = Buffer.from(`${rzpKey}:${rzpSecret}`).toString('base64');
+      const subPlanId = billingCycle === 'monthly'
+        ? (plan === 'agency' ? db.settings.razorpayAgencyPlanId : db.settings.razorpayProPlanId)
+        : '';
+      if (subPlanId && !appliedCoupon) {
+        const sResp = await fetch('https://api.razorpay.com/v1/subscriptions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Basic ${auth}` },
+          body: JSON.stringify({
+            plan_id: subPlanId,
+            total_count: 120,
+            customer_notify: 1,
+            notes: { userId: user.id, plan }
+          })
+        });
+        const sub = await sResp.json();
+        if (sResp.ok && sub.id) {
+          return sendJson(res, 200, { keyId: rzpKey, subscriptionId: sub.id, plan, amountInr, couponCode: '' });
+        }
+      }
       const rResp = await fetch('https://api.razorpay.com/v1/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Basic ${auth}` },
@@ -1502,11 +1565,14 @@ const server = http.createServer(async (req, res) => {
       const user = getSessionUser(req, db);
       if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
       const body = await readBody(req);
-      const { razorpay_order_id, razorpay_payment_id, razorpay_signature, plan } = body;
+      const { razorpay_order_id, razorpay_subscription_id, razorpay_payment_id, razorpay_signature, plan } = body;
       const rzpSecret = db.settings.razorpayKeySecret || RAZORPAY_KEY_SECRET;
+      const signPayload = razorpay_subscription_id
+        ? `${razorpay_payment_id}|${razorpay_subscription_id}`
+        : `${razorpay_order_id}|${razorpay_payment_id}`;
       const expected = crypto
         .createHmac('sha256', rzpSecret)
-        .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+        .update(signPayload)
         .digest('hex');
       if (expected !== razorpay_signature) {
         return sendJson(res, 400, { error: 'Invalid payment signature.' });
