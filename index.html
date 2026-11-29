@@ -345,7 +345,7 @@
             <div id="logsList"></div>
           </div>
 
-          <div class="card">
+          <div class="card" id="homePricingCard">
             <div class="row" style="margin-bottom:14px">
               <div>
                 <h2 style="margin-bottom:2px">Simple Plans &amp; Pricing</h2>
@@ -359,7 +359,7 @@
                   <div class="stat-val" style="font-size:24px;margin:4px 0 8px">₹0<span class="muted">/mo</span></div>
                   <div class="muted">Up to 100 DMs/month • Core Comment-to-DM</div>
                 </div>
-                <button class="btn-ghost" style="margin-top:14px;width:100%" onclick="openAuthModal()">Start Free</button>
+                <button id="homeFreeBtn" class="btn-ghost" style="margin-top:14px;width:100%" onclick="handleFreePlanClick()">Start Free</button>
               </div>
               <div class="list-item" style="margin:0;border-color:var(--primary);background:var(--primary-soft);display:flex;flex-direction:column;justify-content:space-between">
                 <div>
@@ -367,7 +367,7 @@
                   <div class="stat-val" style="font-size:24px;margin:4px 0 8px"><span class="muted" style="text-decoration:line-through;font-size:15px;margin-right:6px">₹999</span>₹499<span class="muted">/mo</span></div>
                   <div class="muted">Unlimited DMs • Follow-Gate • PDF Hosting • Post Picker</div>
                 </div>
-                <button class="btn" style="margin-top:14px;width:100%;justify-content:center" onclick="startCheckout('pro')">Claim ₹499 Offer</button>
+                <button id="homeProBtn" class="btn" style="margin-top:14px;width:100%;justify-content:center" onclick="startCheckout('pro')">Claim ₹499 Offer</button>
               </div>
               <div class="list-item" style="margin:0;display:flex;flex-direction:column;justify-content:space-between">
                 <div>
@@ -375,7 +375,7 @@
                   <div class="stat-val" style="font-size:24px;margin:4px 0 8px"><span class="muted" style="text-decoration:line-through;font-size:15px;margin-right:6px">₹3,999</span>₹1,999<span class="muted">/mo</span></div>
                   <div class="muted">Up to 10 IG accounts • DM Bot • Story Triggers</div>
                 </div>
-                <button class="btn-ghost" style="margin-top:14px;width:100%" onclick="startCheckout('agency')">Claim ₹1,999 Offer</button>
+                <button id="homeAgencyBtn" class="btn-ghost" style="margin-top:14px;width:100%" onclick="startCheckout('agency')">Claim ₹1,999 Offer</button>
               </div>
             </div>
           </div>
@@ -782,6 +782,39 @@
       rzp.open();
     }
 
+    function handleFreePlanClick() {
+      if (!currentUser) {
+        setAuthMode('register');
+        openAuthModal();
+      } else {
+        showTab('builder');
+      }
+    }
+
+    function updatePlansUI() {
+      const freeBtn = document.getElementById('homeFreeBtn');
+      const proBtn = document.getElementById('homeProBtn');
+      const agencyBtn = document.getElementById('homeAgencyBtn');
+      const homeCard = document.getElementById('homePricingCard');
+      if (!freeBtn) return;
+      if (!currentUser) {
+        if (homeCard) homeCard.classList.remove('hidden');
+        freeBtn.textContent = 'Start Free';
+        proBtn.textContent = 'Claim ₹499 Offer';
+        proBtn.disabled = false;
+        agencyBtn.textContent = 'Claim ₹1,999 Offer';
+        agencyBtn.disabled = false;
+        return;
+      }
+      const p = currentUser.plan || 'free';
+      if (p === 'pro' || p === 'agency' || p === 'owner_free') {
+        if (homeCard) homeCard.classList.add('hidden');
+      } else {
+        if (homeCard) homeCard.classList.remove('hidden');
+        freeBtn.textContent = 'Current Plan ✓ (Create Flow)';
+      }
+    }
+
     function updateAuthUI() {
       const badge = document.getElementById('userBadge');
       const authBtn = document.getElementById('authBtn');
@@ -803,6 +836,7 @@
         adminTab.classList.add('hidden');
         if (devBox) devBox.classList.add('hidden');
       }
+      updatePlansUI();
     }
 
     async function loadMe() {
