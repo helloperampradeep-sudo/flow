@@ -1046,6 +1046,7 @@ const server = http.createServer(async (req, res) => {
         verifyToken: body.verifyToken ?? db.settings.verifyToken,
         igBusinessAccountId: nextIgId,
         igAccessToken: nextToken,
+        demoVideoUrl: body.demoVideoUrl ?? db.settings.demoVideoUrl ?? '',
         mode: nextToken ? 'live' : 'simulation'
       };
       saveDb(db);

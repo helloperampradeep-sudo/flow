@@ -206,22 +206,27 @@
       .app-shell { flex-direction: column; }
       .sidebar {
         width: 100%; height: auto; position: fixed; bottom: 0; top: auto; left: 0; right: 0;
-        z-index: 30; padding: 6px 8px; border-right: none; border-top: 1px solid var(--border);
-        background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(10px);
-        flex-direction: row; justify-content: space-around; align-items: center;
+        z-index: 30; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+        border-right: none; border-top: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.98); backdrop-filter: blur(12px);
+        box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.06);
       }
+      .sidebar > div:first-child { width: 100%; }
       .sidebar .brand, .sidebar > div:last-child, .mob-hide { display: none !important; }
-      .nav-list { flex-direction: row; width: 100%; justify-content: space-around; gap: 0; }
+      .nav-list {
+        display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; gap: 4px;
+      }
       .nav-item {
         flex-direction: column; align-items: center; justify-content: center;
-        padding: 6px 4px; font-size: 11px; gap: 2px; border-radius: 8px;
-        white-space: nowrap; flex: 1;
+        width: 100%; padding: 8px 4px; font-size: 12px; font-weight: 700;
+        gap: 3px; border-radius: 10px; white-space: nowrap; text-align: center;
       }
+      .nav-ico { font-size: 19px; line-height: 1; }
       .nav-label-full { display: none; }
       .nav-label-short { display: inline; }
       .topbar { padding: 12px 16px; }
       .topbar .btn { display: none; }
-      .content { padding: 16px 14px 88px; }
+      .content { padding: 16px 14px 92px; }
       .grid-4 { grid-template-columns: repeat(2, 1fr); gap: 10px; }
       .card { padding: 16px; }
       .stat-val { font-size: 22px; }
@@ -250,13 +255,13 @@
           <span>Flow</span>
         </div>
         <nav class="nav-list">
-          <button class="nav-item active" data-tab="dashboard" onclick="showTab('dashboard')">🏠 <span class="nav-label-full">Home</span><span class="nav-label-short">Home</span></button>
-          <button class="nav-item" data-tab="automations" onclick="showTab('automations')">⚡ <span class="nav-label-full">Automations</span><span class="nav-label-short">Flows</span></button>
-          <button class="nav-item" data-tab="builder" onclick="showTab('builder')">✨ <span class="nav-label-full">Create Flow</span><span class="nav-label-short">Create</span></button>
-          <button class="nav-item mob-hide" data-tab="simulator" onclick="showTab('simulator')">📱 <span class="nav-label-full">Test Simulator</span><span class="nav-label-short">Test</span></button>
-          <button class="nav-item mob-hide" data-tab="demo" onclick="showTab('demo')">▶ <span class="nav-label-full">Watch Demo</span><span class="nav-label-short">Demo</span></button>
-          <button class="nav-item" data-tab="connect" onclick="showTab('connect')">⚙️ <span class="nav-label-full">Settings &amp; Plans</span><span class="nav-label-short">Settings</span></button>
-          <button class="nav-item mob-hide hidden" id="adminTabBtn" data-tab="admin" onclick="showTab('admin')">👑 <span class="nav-label-full">Admin &amp; Revenue</span><span class="nav-label-short">Admin</span></button>
+          <button class="nav-item active" data-tab="dashboard" onclick="showTab('dashboard')"><span class="nav-ico">🏠</span><span class="nav-label-full">Home</span><span class="nav-label-short">Home</span></button>
+          <button class="nav-item" data-tab="automations" onclick="showTab('automations')"><span class="nav-ico">⚡</span><span class="nav-label-full">Automations</span><span class="nav-label-short">Flows</span></button>
+          <button class="nav-item" data-tab="builder" onclick="showTab('builder')"><span class="nav-ico">✨</span><span class="nav-label-full">Create Flow</span><span class="nav-label-short">Create</span></button>
+          <button class="nav-item mob-hide" data-tab="simulator" onclick="showTab('simulator')"><span class="nav-ico">📱</span><span class="nav-label-full">Test Simulator</span><span class="nav-label-short">Test</span></button>
+          <button class="nav-item mob-hide" data-tab="demo" onclick="showTab('demo')"><span class="nav-ico">▶</span><span class="nav-label-full">Watch Demo</span><span class="nav-label-short">Demo</span></button>
+          <button class="nav-item" data-tab="connect" onclick="showTab('connect')"><span class="nav-ico">⚙️</span><span class="nav-label-full">Settings &amp; Plans</span><span class="nav-label-short">Settings</span></button>
+          <button class="nav-item mob-hide hidden" id="adminTabBtn" data-tab="admin" onclick="showTab('admin')"><span class="nav-ico">👑</span><span class="nav-label-full">Admin &amp; Revenue</span><span class="nav-label-short">Admin</span></button>
         </nav>
       </div>
       <div style="padding:10px;border-top:1px solid var(--border)">
@@ -331,12 +336,47 @@
             </div>
           </div>
 
-          <div class="card">
+          <div class="card" style="margin-bottom:22px">
             <div class="row" style="margin-bottom:12px">
               <h2>Recent Activity</h2>
               <button class="btn-ghost" onclick="showTab('simulator')">Open Simulator →</button>
             </div>
             <div id="logsList"></div>
+          </div>
+
+          <div class="card">
+            <div class="row" style="margin-bottom:14px">
+              <div>
+                <h2 style="margin-bottom:2px">Simple Plans &amp; Pricing</h2>
+                <p class="muted" style="margin:0">Start free forever. Upgrade anytime as your Instagram grows.</p>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">
+              <div class="list-item" style="margin:0;display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <div class="stat-label">Free</div>
+                  <div class="stat-val" style="font-size:24px;margin:4px 0 8px">₹0<span class="muted">/mo</span></div>
+                  <div class="muted">Up to 100 DMs/month • Core Comment-to-DM</div>
+                </div>
+                <button class="btn-ghost" style="margin-top:14px;width:100%" onclick="openAuthModal()">Start Free</button>
+              </div>
+              <div class="list-item" style="margin:0;border-color:var(--primary);background:var(--primary-soft);display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <div class="row"><span class="stat-label" style="color:var(--primary)">Creator Pro</span><span class="pill live">Popular</span></div>
+                  <div class="stat-val" style="font-size:24px;margin:4px 0 8px">₹499<span class="muted">/mo</span></div>
+                  <div class="muted">Unlimited DMs • Follow-Gate • PDF Hosting • Post Picker</div>
+                </div>
+                <button class="btn" style="margin-top:14px;width:100%;justify-content:center" onclick="startCheckout('pro')">Upgrade Pro</button>
+              </div>
+              <div class="list-item" style="margin:0;display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <div class="stat-label">Agency</div>
+                  <div class="stat-val" style="font-size:24px;margin:4px 0 8px">₹1,999<span class="muted">/mo</span></div>
+                  <div class="muted">Up to 10 IG accounts • DM Bot • Story Triggers</div>
+                </div>
+                <button class="btn-ghost" style="margin-top:14px;width:100%" onclick="startCheckout('agency')">Upgrade Agency</button>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -516,6 +556,8 @@
                 <input id="oauthRedirectUrl" readonly />
                 <label>Verify Token</label>
                 <input id="verifyToken" />
+                <label>Custom Demo Video URL (MP4 or YouTube link from Gemini Flow)</label>
+                <input id="demoVideoUrl" placeholder="Optional: https://...mp4 or YouTube URL" />
                 <button class="btn-ghost" style="margin-top:14px" onclick="saveSettings()">Save Settings</button>
                 <p id="settingsStatus" class="muted" style="margin-top:8px"></p>
               </div>
@@ -768,6 +810,9 @@
       document.getElementById('oauthRedirectUrl').value = window.location.origin + '/api/auth/instagram/callback';
       document.getElementById('verifyToken').value = state.settings.verifyToken || '';
       document.getElementById('igBusinessAccountId').value = state.settings.igBusinessAccountId || '';
+      if (document.getElementById('demoVideoUrl')) {
+        document.getElementById('demoVideoUrl').value = state.settings.demoVideoUrl || '';
+      }
 
       renderRules();
       renderLogs();
@@ -992,9 +1037,10 @@
       const verifyToken = document.getElementById('verifyToken').value;
       const igAccessToken = document.getElementById('igAccessToken').value;
       const igBusinessAccountId = document.getElementById('igBusinessAccountId').value.trim();
+      const demoVideoUrl = document.getElementById('demoVideoUrl')?.value.trim() || '';
       const res = await fetch('/api/settings', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ verifyToken, igAccessToken, igBusinessAccountId })
+        body: JSON.stringify({ verifyToken, igAccessToken, igBusinessAccountId, demoVideoUrl })
       });
       const out = await res.json();
       document.getElementById('settingsStatus').textContent = out.ok ? 'Saved!' : 'Error saving.';
@@ -1055,27 +1101,56 @@
 
     const DEMO_SCENES = [
       {
-        caption: 'Step 1/4: Pick a Reel or Post and set your keyword ("LINK") inside Flow.',
-        html: `<div class="mini-ui anim-slide"><div style="font-size:13px;margin-bottom:8px"><b>Trigger Keyword:</b> <span class="kw">LINK</span></div><div style="font-size:13px"><b>Follow-Gate:</b> <span class="pill live">ENABLED ✓</span></div></div>`
+        caption: 'Step 1/4: Pick any Reel or Post inside Flow and set your keyword ("LINK").',
+        html: `<div class="mini-ui anim-slide" style="display:grid;gap:10px">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <b>✨ Create Flow</b><span class="pill live">Step 1</span>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;background:#0f172a;padding:10px;border-radius:10px">
+            <div style="width:44px;height:58px;border-radius:8px;background:linear-gradient(135deg,#4f46e5,#ec4899);display:grid;place-items:center;font-size:18px">▶</div>
+            <div style="font-size:12px"><b>Reel Selected</b><div style="color:#94a3b8">Keyword: <span class="kw">LINK</span></div></div>
+          </div>
+        </div>`
       },
       {
-        caption: 'Step 2/4: Viewer comments "LINK" — Flow auto-replies in under 2 seconds.',
-        html: `<div class="mini-ui anim-slide"><div class="bubble user anim-pop" style="margin-bottom:10px"><b>@rohan_99:</b> Send LINK please!</div><div class="bubble bot anim-pop-2"><b>Flow Public Reply:</b> Sent you a DM! 📩</div></div>`
+        caption: 'Step 2/4: A viewer comments "LINK" on your Reel — Flow replies publicly in 1.2s.',
+        html: `<div class="mini-ui anim-slide">
+          <div class="bubble user anim-pop" style="margin-bottom:10px"><b>@rohan_99 commented:</b><br/>Send LINK please! 🔥</div>
+          <div class="bubble bot anim-pop-2"><b>⚡ Flow Public Reply:</b><br/>Sent you the link in DM! Check your inbox 📩</div>
+        </div>`
       },
       {
-        caption: 'Step 3/4: Follow-Gate asks non-followers to follow before unlocking the link.',
-        html: `<div class="mini-ui anim-slide"><div class="bubble bot anim-pop"><b>Flow DM:</b> Hey @rohan_99! Please follow our page first to unlock the link.<br/><span class="cta-pill">I Followed — Send Link</span></div></div>`
+        caption: 'Step 3/4: Follow-Gate asks non-followers to follow before unlocking your PDF/Link.',
+        html: `<div class="mini-ui anim-slide">
+          <div class="bubble bot anim-pop"><b>Flow Instagram DM:</b><br/>Hey @rohan_99! 👋 Please follow our page first so I can unlock your free guide.<br/>
+          <span class="cta-pill" style="margin-right:6px">Visit Profile</span><span class="cta-pill" style="background:#4f46e5;color:#fff">I Followed ✓</span></div>
+        </div>`
       },
       {
-        caption: 'Step 4/4: User follows & gets the link automatically!',
-        html: `<div class="mini-ui anim-slide"><div class="bubble bot anim-pop"><b>Flow DM:</b> Thanks for following! 🎉<br/><span class="cta-pill">Open Free Guide ↗</span></div></div>`
+        caption: 'Step 4/4: User follows & taps "I Followed ✓" — Flow delivers the PDF/Link automatically!',
+        html: `<div class="mini-ui anim-slide">
+          <div class="bubble bot anim-pop" style="margin-bottom:10px"><b>Flow Instagram DM:</b><br/>Thanks for following! 🎉 Here is your download:<br/><span class="cta-pill">Download PDF ↗</span></div>
+          <div class="row anim-pop-2" style="background:#0f172a;padding:8px 12px;border-radius:8px;font-size:12px"><span><b>+1 New Follower</b></span><span class="pill live">+1 Link Click</span></div>
+        </div>`
       }
     ];
     let demoIdx = 0; let demoTimer = null;
     function renderDemoScene() {
+      const stage = document.getElementById('demoStage');
+      const vUrl = state.settings?.demoVideoUrl;
+      if (vUrl) {
+        document.getElementById('demoCaption').textContent = 'Watch how Flow automates your Instagram comments & DMs:';
+        if (vUrl.includes('youtube.com') || vUrl.includes('youtu.be')) {
+          const id = vUrl.split('v=')[1]?.split('&')[0] || vUrl.split('/').pop();
+          stage.innerHTML = `<iframe src="https://www.youtube.com/embed/${escapeHtml(id)}" style="width:100%;height:290px;border:none;border-radius:10px" allowfullscreen></iframe>`;
+        } else {
+          stage.innerHTML = `<video src="${escapeHtml(vUrl)}" controls playsinline style="width:100%;max-height:300px;border-radius:10px"></video>`;
+        }
+        return;
+      }
       const s = DEMO_SCENES[demoIdx];
       document.getElementById('demoCaption').textContent = s.caption;
-      document.getElementById('demoStage').innerHTML = s.html;
+      stage.innerHTML = s.html;
       document.getElementById('demoProgress').style.width = ((demoIdx + 1) / DEMO_SCENES.length) * 100 + '%';
     }
     function startDemoLoop() {
