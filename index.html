@@ -2644,6 +2644,36 @@
       showBuilderEditor('✨ Blank Custom Flow');
     }
 
+    function copyText(text, btn) {
+      const val = String(text || '').trim();
+      if (!val) return;
+      const done = () => {
+        if (!btn) return;
+        const orig = btn.textContent;
+        btn.textContent = 'Copied ✓';
+        setTimeout(() => { btn.textContent = orig; }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val).then(done).catch(() => {
+          const ta = document.createElement('textarea');
+          ta.value = val;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          done();
+        });
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = val;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        done();
+      }
+    }
+
     function copyReelCta(kw, btn) {
       const msg = `Comment "${kw}" below and I'll DM you the direct link instantly! 👇📩`;
       copyText(msg, btn);
