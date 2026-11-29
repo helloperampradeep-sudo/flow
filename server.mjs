@@ -90,6 +90,7 @@ const DEFAULT_DB = {
     demoVideoUrl: '',
     razorpayKeyId: '',
     razorpayKeySecret: '',
+    geminiApiKey: '',
     antiBanDelaySec: 3,
     maxDmsPerHour: 45,
     uiTexts: {},
@@ -383,6 +384,35 @@ async function sendInstagramGraphReply({ accessToken, commentId, recipientId, ig
 
 const processedCommentIds = new Set();
 
+async function generateSalesBotReply({ apiKey, businessBrief, customerMessage, username, fallbackReply }) {
+  const cleanMsg = String(customerMessage || '').trim();
+  const brief = String(businessBrief || '').trim();
+  if (!brief) return fallbackReply;
+  const key = apiKey || process.env.GEMINI_API_KEY || '';
+  if (key) {
+    try {
+      const prompt = `You are a friendly, natural human sales assistant on Instagram DM representing this business:\n${brief}\n\nCustomer (${username}) just messaged: "${cleanMsg}"\n\nReply warmly in 2-3 short sentences like a real human (no markdown, no robotic phrasing). Answer their question using the business brief, build trust, and gently ask for their WhatsApp number or Email (or invite them to tap the button below) to proceed.`;
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      });
+      const data = await resp.json();
+      const aiText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (aiText) return aiText;
+    } catch {}
+  }
+  // Smart brief-based human response when no Gemini API key is configured
+  const lower = cleanMsg.toLowerCase();
+  const lines = brief.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+  const priceLine = lines.find((l) => /price|cost|fee|₹|\$|plan|offer/i.test(l));
+  if (/price|cost|kitna|fee|rate|charge|plan/i.test(lower) && priceLine) {
+    return `Hey ${username}! 👋 Great question — ${priceLine}. Share your WhatsApp number or Email and I'll send full details & help you get started!`;
+  }
+  const summary = lines.slice(0, 2).join(' • ');
+  return `Hey ${username}! 👋 Thanks for reaching out! ${summary}. Feel free to ask any question or drop your WhatsApp/Email so our team can assist you right away!`;
+}
+
 async function processAutomation(db, { username, commentText, isFollower, ruleId, commentId, senderId, mediaId, targetUserId, targetAccount, triggerType = 'comment' }) {
   const cleanUser = username.startsWith('@') ? username : `@${username}`;
   const features = db.settings.features || {};
@@ -396,6 +426,7 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
   }
 
   // Capture Email or Phone if present in inbound text (Lead Capture feature)
+  let capturedNewLead = false;
   if (features.leadCapture !== false && commentText) {
     const emailMatch = String(commentText).match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
     const phoneMatch = String(commentText).match(/(?:\+91[\s-]?)?[6-9]\d{9}/);
@@ -413,6 +444,7 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
       });
       if (db.leads.length > 500) db.leads = db.leads.slice(0, 500);
       saveDb(db);
+      capturedNewLead = true;
     }
   }
 
@@ -424,6 +456,24 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
     : matchRule(scopedRules, commentText, mediaId, triggerType, features.smartFuzzy !== false);
 
   if (!rule) {
+    if (capturedNewLead && triggerType === 'dm') {
+      const ackText = `Thank you ${cleanUser}! ✅ We've saved your contact details — our team will reach out shortly!`;
+      const activeToken = targetAccount?.igAccessToken || db.settings.igAccessToken;
+      const activeIgId = targetAccount?.igBusinessAccountId || db.settings.igBusinessAccountId;
+      if (activeToken && senderId) {
+        await sendInstagramGraphReply({
+          accessToken: activeToken,
+          recipientId: senderId,
+          igAccountId: activeIgId,
+          text: ackText
+        }).catch(() => {});
+      }
+      return {
+        matched: true,
+        leadCaptured: true,
+        log: { username: cleanUser, commentText, status: 'lead_captured', dmSent: ackText, ctaLabel: 'Saved ✓' }
+      };
+    }
     return { matched: false, message: 'No active automation rule matched this comment.' };
   }
 
@@ -457,6 +507,16 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
   let dmText = needsFollowGate
     ? renderTemplate(rule.nonFollowerMessage, cleanUser)
     : renderTemplate(rule.dmMessage, cleanUser);
+
+  if (!needsFollowGate && rule.businessBrief && String(rule.businessBrief).trim()) {
+    dmText = await generateSalesBotReply({
+      apiKey: db.settings.geminiApiKey,
+      businessBrief: rule.businessBrief,
+      customerMessage: commentText,
+      username: cleanUser,
+      fallbackReply: dmText
+    });
+  }
 
   if (!needsFollowGate && features.leadCapture !== false && rule.leadCaptureEnabled) {
     dmText += `\n\n${rule.leadCapturePrompt || '📩 Reply with your Email or WhatsApp number to receive free updates!'}`;
@@ -637,12 +697,23 @@ const server = http.createServer(async (req, res) => {
               results.push({ postback: postbackPayload, isFollowing });
             }
           } else if (msgEvent.message?.text && !msgEvent.message?.is_echo && senderId) {
-            // Inbound DM or Instagram Story Reply trigger
+            // Inbound DM or Instagram Story Reply trigger (check real follower status via Meta Graph API)
             const isStory = Boolean(msgEvent.message?.reply_to?.story);
+            let isFollower = false;
+            let senderUsername = 'there';
+            if (activeAccount.igAccessToken) {
+              try {
+                const host = String(activeAccount.igAccessToken).startsWith('IG') ? 'graph.instagram.com' : 'graph.facebook.com';
+                const uResp = await fetch(`https://${host}/v21.0/${encodeURIComponent(senderId)}?fields=is_user_follow_business,username&access_token=${encodeURIComponent(activeAccount.igAccessToken)}`);
+                const uData = await uResp.json();
+                if (typeof uData.is_user_follow_business === 'boolean') isFollower = uData.is_user_follow_business;
+                if (uData.username) senderUsername = uData.username;
+              } catch {}
+            }
             const out = await processAutomation(db, {
-              username: 'dm_user',
+              username: senderUsername,
               commentText: msgEvent.message.text,
-              isFollower: true,
+              isFollower,
               senderId,
               targetUserId: matchedOwner?.id,
               targetAccount: activeAccount,
@@ -1081,6 +1152,9 @@ const server = http.createServer(async (req, res) => {
         razorpayKeySecret: (body.razorpayKeySecret && body.razorpayKeySecret !== '••••••••')
           ? String(body.razorpayKeySecret).trim()
           : (db.settings.razorpayKeySecret || ''),
+        geminiApiKey: (body.geminiApiKey && body.geminiApiKey !== '••••••••')
+          ? String(body.geminiApiKey).trim()
+          : (db.settings.geminiApiKey || ''),
         antiBanDelaySec: body.antiBanDelaySec !== undefined ? Number(body.antiBanDelaySec) : (db.settings.antiBanDelaySec ?? 3),
         maxDmsPerHour: body.maxDmsPerHour !== undefined ? Number(body.maxDmsPerHour) : (db.settings.maxDmsPerHour ?? 45),
         uiTexts: body.resetUiTexts
@@ -1595,7 +1669,8 @@ const server = http.createServer(async (req, res) => {
         igBusinessAccountId: activeIgId || '',
         mode: activeToken ? 'live' : 'simulation',
         igAccessToken: activeToken ? '••••••••' : '',
-        razorpayKeySecret: db.settings.razorpayKeySecret ? '••••••••' : ''
+        razorpayKeySecret: db.settings.razorpayKeySecret ? '••••••••' : '',
+        geminiApiKey: db.settings.geminiApiKey ? '••••••••' : ''
       },
       rules,
       logs,
@@ -1646,6 +1721,7 @@ const server = http.createServer(async (req, res) => {
         leadCapturePrompt: String(
           body.leadCapturePrompt || '📩 Reply with your Email or WhatsApp number to receive free updates!'
         ),
+        businessBrief: String(body.businessBrief || '').trim(),
         webhookUrl: String(body.webhookUrl || '').trim(),
         triggersCount: 0,
         dmsSentCount: 0,

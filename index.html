@@ -609,21 +609,13 @@
                 </div>
                 <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('booking')">Use →</button>
               </div>
-              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;border-color:#c7d2fe;background:linear-gradient(135deg,#fff,#eef2ff)">
                 <div>
-                  <span class="pill">🤖 DM Bot</span>
-                  <h3 style="margin:8px 0 4px">🤖 DM FAQ Bot</h3>
-                  <p class="muted" style="margin:0 0 12px;font-size:13px">Auto-reply common DMs 24/7.</p>
+                  <span class="pill live">💼 AI Sales Bot</span>
+                  <h3 style="margin:8px 0 4px">💼 AI Sales &amp; Lead Closer</h3>
+                  <p class="muted" style="margin:0 0 12px;font-size:13px">Train with your business brief — chats naturally &amp; captures WhatsApp/Email leads.</p>
                 </div>
-                <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('dmfaq')">Use →</button>
-              </div>
-              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
-                <div>
-                  <span class="pill">🤖 DM Bot</span>
-                  <h3 style="margin:8px 0 4px">💬 Welcome "Hi" Auto-Bot</h3>
-                  <p class="muted" style="margin:0 0 12px;font-size:13px">Auto-reply to "hi", "hello" &amp; quick DMs with your brief.</p>
-                </div>
-                <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('welcome')">Use →</button>
+                <button class="btn" style="width:100%;justify-content:center" onclick="applyFlowTemplate('salesbot')">Use Sales Bot →</button>
               </div>
               <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
                 <div>
@@ -685,7 +677,12 @@
                   📖 <b>Works automatically on ALL active Stories &amp; Story mentions!</b> No post selection needed — every new Story you post is covered 24/7.
                 </div>
                 <div id="dmInfoBox" class="hidden" style="margin-top:10px;padding:10px 12px;background:var(--subtle);border-radius:10px;font-size:13px">
-                  🤖 <b>24/7 Inbound DM Auto-Bot:</b> Triggers whenever someone messages you (e.g. "hi", "hello", or <code>*</code> for any message).
+                  🤖 <b>24/7 Sales &amp; DM Bot:</b> Triggers on incoming DMs (<code>*</code> catches all messages) &amp; captures Email/WhatsApp leads automatically!
+                </div>
+                <div id="businessBriefWrap" class="hidden" style="margin-top:12px;padding:12px;background:var(--primary-soft);border:1px solid #c7d2fe;border-radius:10px">
+                  <label style="margin-top:0;color:var(--primary)">🧠 Train Your Sales Bot (Business Brief)</label>
+                  <textarea id="ruleBusinessBrief" rows="4" placeholder="Example:&#10;Business: HanCreative Agency&#10;Offer: Done-for-you Meta Ads + Instagram Growth&#10;Price: ₹14,999/mo (Free 5-day trial setup)&#10;Goal: Answer questions warmly and ask for their WhatsApp number or Email to book a call."></textarea>
+                  <div class="muted" style="font-size:11px;margin-top:4px">The bot uses this brief to reply naturally like a human &amp; convert leads into WhatsApp/Email contacts!</div>
                 </div>
               </div>
 
@@ -959,6 +956,7 @@
                 </div>
                 <label>Razorpay Key ID (Live: rzp_live_...)</label><input id="cmsRzpKey" placeholder="rzp_live_..." />
                 <label>Razorpay Key Secret</label><input id="cmsRzpSecret" type="password" placeholder="Paste Key Secret" />
+                <label>Gemini AI Key (Optional — Powers Natural Sales Bot Brain)</label><input id="cmsGeminiKey" type="password" placeholder="AIza... (from Google AI Studio)" />
               </div>
             </div>
             <button class="btn" style="margin-top:14px" onclick="saveSiteConfig()">Save &amp; Publish Changes 🚀</button>
@@ -1532,6 +1530,7 @@
       document.getElementById('postScopeWrap').classList.toggle('hidden', t !== 'comment');
       document.getElementById('storyInfoBox')?.classList.toggle('hidden', t !== 'story');
       document.getElementById('dmInfoBox')?.classList.toggle('hidden', t !== 'dm');
+      document.getElementById('businessBriefWrap')?.classList.toggle('hidden', t !== 'dm');
       if (t === 'dm') selectedPostTitle = 'Inbound DM Message';
       else if (t === 'story') selectedPostTitle = 'All Active Instagram Stories';
       else if (selectedPostId === 'ALL') selectedPostTitle = 'Any Post or Reel';
@@ -1663,6 +1662,7 @@
       if (document.getElementById('ruleSmartFuzzy')) document.getElementById('ruleSmartFuzzy').checked = r.smartFuzzyEnabled !== false;
       if (document.getElementById('ruleLeadCapture')) document.getElementById('ruleLeadCapture').checked = Boolean(r.leadCaptureEnabled);
       if (document.getElementById('ruleLeadPrompt')) document.getElementById('ruleLeadPrompt').value = r.leadCapturePrompt || '';
+      if (document.getElementById('ruleBusinessBrief')) document.getElementById('ruleBusinessBrief').value = r.businessBrief || '';
       if (document.getElementById('ruleWebhookUrl')) document.getElementById('ruleWebhookUrl').value = r.webhookUrl || '';
       const saveBtn = document.querySelector('#tab-builder .btn[onclick="createRule()"]');
       if (saveBtn) saveBtn.textContent = 'Update Flow ✓';
@@ -1711,6 +1711,7 @@
         smartFuzzyEnabled: document.getElementById('ruleSmartFuzzy')?.checked !== false,
         leadCaptureEnabled: Boolean(document.getElementById('ruleLeadCapture')?.checked),
         leadCapturePrompt: document.getElementById('ruleLeadPrompt')?.value || '',
+        businessBrief: document.getElementById('ruleBusinessBrief')?.value.trim() || '',
         webhookUrl: document.getElementById('ruleWebhookUrl')?.value.trim() || ''
       };
       if (editingRuleId) {
@@ -1862,6 +1863,7 @@
         agencyStrikeInr: Number(document.getElementById('cmsAgencyStrike').value),
         razorpayKeyId: document.getElementById('cmsRzpKey').value.trim(),
         razorpayKeySecret: document.getElementById('cmsRzpSecret').value.trim(),
+        geminiApiKey: document.getElementById('cmsGeminiKey')?.value.trim() || '',
         antiBanDelaySec: Number(document.getElementById('cmsAntiBanDelay')?.value ?? 3),
         maxDmsPerHour: Number(document.getElementById('cmsMaxDmsHr')?.value ?? 45),
         features: {
@@ -2217,16 +2219,12 @@
           leadPrompt: '📞 Please also share your WhatsApp number or Email so my team confirms your slot!',
           dm: 'Hey {{username}}! 📅 Pick a convenient 1:1 call slot using my Google Calendar / Cal.com link below:', cta: 'Book 1:1 Call'
         },
-        dmfaq: {
-          trigger: 'dm', name: 'Inbound DM FAQ & Support Bot', kw: 'HELP, SUPPORT, PRICE, INFO',
-          pub: '', fg: false, lead: false,
-          dm: 'Hi {{username}}! 👋 Thanks for messaging! Here are our quick answers & direct link:', cta: 'Visit Help & Pricing'
-        },
-        welcome: {
-          trigger: 'dm', name: 'Welcome "Hi" & Brief Auto-Bot', kw: 'HI, HELLO, HEY, *',
+        salesbot: {
+          trigger: 'dm', name: 'AI Sales & Lead Closer Bot', kw: '*',
           pub: '', fg: false, lead: true,
-          leadPrompt: '📩 Need a callback? Reply with your WhatsApp number or Email!',
-          dm: 'Hey {{username}}! 👋 Welcome! Here is a quick brief on how we can help you + our direct link:', cta: 'Explore Services & Book'
+          leadPrompt: '📩 Drop your WhatsApp number or Email and our team will connect right away!',
+          brief: 'Business: Your Brand Name\nServices: What you sell & who it helps\nPricing / Offer: Your plan price or free trial\nGoal: Answer customer questions naturally like a human and ask for their WhatsApp number or Email.',
+          dm: 'Hey {{username}}! 👋 Thanks for messaging! Tell me what you are looking for today or drop your WhatsApp/Email for quick details:', cta: 'Book Call / View Offer'
         },
         storygift: {
           trigger: 'story', name: 'Story Reply / Mention Reward', kw: '*, YES, SEND, GIFT',
@@ -2249,6 +2247,7 @@
       document.getElementById('nonFollowerBox')?.classList.toggle('hidden', !t.fg);
       document.getElementById('ruleLeadCapture').checked = t.lead;
       if (t.leadPrompt) document.getElementById('ruleLeadPrompt').value = t.leadPrompt;
+      if (document.getElementById('ruleBusinessBrief')) document.getElementById('ruleBusinessBrief').value = t.brief || '';
       document.getElementById('ruleDm').value = t.dm;
       document.getElementById('ruleCtaLabel').value = t.cta;
       updateBuilderPreview();
