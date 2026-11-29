@@ -380,21 +380,63 @@
           </div>
 
           <div class="grid-4">
-            <div class="card">
-              <div class="stat-label">Comments &amp; Triggers</div>
+            <div class="card" style="border-top:3px solid #4f46e5;position:relative;overflow:hidden">
+              <div class="row">
+                <div class="stat-label">Comments &amp; Triggers</div>
+                <span style="font-size:16px">💬</span>
+              </div>
               <div class="stat-val" id="statTriggers">0</div>
+              <svg width="100%" height="26" viewBox="0 0 120 26" fill="none" style="margin-top:8px"><path d="M2 22 C22 18, 32 8, 52 14 C72 20, 88 4, 118 6" stroke="#4f46e5" stroke-width="2.5" stroke-linecap="round"/><path d="M2 22 C22 18, 32 8, 52 14 C72 20, 88 4, 118 6 L118 26 L2 26 Z" fill="rgba(79,70,229,0.08)"/></svg>
             </div>
-            <div class="card">
-              <div class="stat-label">DMs &amp; Link Clicks</div>
+            <div class="card" style="border-top:3px solid #ec4899;position:relative;overflow:hidden">
+              <div class="row">
+                <div class="stat-label">DMs &amp; Link Clicks</div>
+                <span style="font-size:16px">📩</span>
+              </div>
               <div class="stat-val"><span id="statDms">0</span> <span class="muted" style="font-size:13px">/ <span id="statClicks">0</span> clicks</span></div>
+              <svg width="100%" height="26" viewBox="0 0 120 26" fill="none" style="margin-top:8px"><path d="M2 20 C26 12, 46 22, 68 10 C90 2, 102 12, 118 4" stroke="#ec4899" stroke-width="2.5" stroke-linecap="round"/><path d="M2 20 C26 12, 46 22, 68 10 C90 2, 102 12, 118 4 L118 26 L2 26 Z" fill="rgba(236,72,153,0.08)"/></svg>
             </div>
-            <div class="card">
-              <div class="stat-label">New Followers</div>
-              <div class="stat-val"><span id="statFollows">0</span> <span class="pill live" id="statConvRate" style="font-size:11px;vertical-align:middle">0% conv</span></div>
+            <div class="card" style="border-top:3px solid #10b981;position:relative;overflow:hidden">
+              <div class="row">
+                <div class="stat-label">New Followers</div>
+                <span class="pill live" id="statConvRate" style="font-size:11px">0% conv</span>
+              </div>
+              <div class="stat-val" id="statFollows">0</div>
+              <svg width="100%" height="26" viewBox="0 0 120 26" fill="none" style="margin-top:8px"><path d="M2 24 C28 20, 48 15, 72 11 C94 7, 104 4, 118 2" stroke="#10b981" stroke-width="2.5" stroke-linecap="round"/><path d="M2 24 C28 20, 48 15, 72 11 C94 7, 104 4, 118 2 L118 26 L2 26 Z" fill="rgba(16,185,129,0.08)"/></svg>
             </div>
-            <div class="card">
-              <div class="stat-label">Connected Account</div>
-              <div class="stat-val" id="statIgStatus" style="font-size:18px;margin-top:10px">Not Connected</div>
+            <div class="card" style="border-top:3px solid #8b5cf6;display:flex;flex-direction:column;justify-content:space-between">
+              <div class="stat-label">Instagram Account</div>
+              <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+                <div style="width:36px;height:36px;border-radius:50%;padding:2px;background:linear-gradient(135deg,#f59e0b,#ec4899,#4f46e5);flex-shrink:0">
+                  <div style="width:100%;height:100%;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:16px">📸</div>
+                </div>
+                <div class="stat-val" id="statIgStatus" style="font-size:16px;margin:0;word-break:break-word">Not Connected</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Visual 3-Node Automation Pipeline -->
+          <div class="card" style="margin-bottom:22px;background:linear-gradient(135deg,#ffffff 0%,#f8fafc 100%)">
+            <div class="row" style="margin-bottom:14px">
+              <h2 style="margin:0">⚡ How Your Growth Engine Works</h2>
+              <button class="btn-ghost" onclick="showTab('builder')">+ Build Flow</button>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:center">
+              <div class="list-item" style="margin:0;text-align:center;border-color:#c7d2fe;background:#eef2ff">
+                <div style="font-size:24px;margin-bottom:4px">💬</div>
+                <strong>1. Viewer Comments</strong>
+                <div class="muted" style="font-size:12px">"LINK" or "GUIDE"</div>
+              </div>
+              <div class="list-item" style="margin:0;text-align:center;border-color:#fbcfe8;background:#fdf2f8">
+                <div style="font-size:24px;margin-bottom:4px">🔒</div>
+                <strong>2. Follow-Gate</strong>
+                <div class="muted" style="font-size:12px">Auto-verifies follower</div>
+              </div>
+              <div class="list-item" style="margin:0;text-align:center;border-color:#a7f3d0;background:#ecfdf5">
+                <div style="font-size:24px;margin-bottom:4px">🚀</div>
+                <strong>3. DM + Click</strong>
+                <div class="muted" style="font-size:12px">Link &amp; lead captured</div>
+              </div>
             </div>
           </div>
 
@@ -407,37 +449,40 @@
           </div>
 
           <div class="card" style="margin-bottom:22px">
-            <h2 style="margin-bottom:12px">What Flow Automates</h2>
-            <div class="mob-compact-2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px">
-              <div class="list-item" style="margin:0">
+            <div class="row" style="margin-bottom:12px">
+              <h2 style="margin:0">✨ Creator &amp; Agency Toolkit</h2>
+              <span class="muted" style="font-size:12px">Tap any tool to launch</span>
+            </div>
+            <div class="mob-compact-2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+              <div class="list-item" style="margin:0;cursor:pointer;background:linear-gradient(135deg,#fff,#eef2ff)" onclick="showTab('builder')">
                 <div class="ico-tile">💬</div>
                 <div><strong>Comment-to-DM</strong></div>
                 <div class="muted" style="margin-top:3px">Instant Reel replies &amp; DMs.</div>
               </div>
-              <div class="list-item" style="margin:0">
+              <div class="list-item" style="margin:0;cursor:pointer;background:linear-gradient(135deg,#fff,#fdf2f8)" onclick="showTab('builder')">
                 <div class="ico-tile">🔒</div>
                 <div><strong>Follow-Gate</strong></div>
-                <div class="muted" style="margin-top:3px">Verify followers before unlocking.</div>
+                <div class="muted" style="margin-top:3px">Turn viewers into followers.</div>
               </div>
-              <div class="list-item" style="margin:0">
+              <div class="list-item" style="margin:0;cursor:pointer;background:linear-gradient(135deg,#fff,#f5f3ff)" onclick="showTab('builder')">
                 <div class="ico-tile">🤖</div>
                 <div><strong>DM &amp; Story Bots</strong></div>
                 <div class="muted" style="margin-top:3px">24/7 DM &amp; Story replies.</div>
               </div>
-              <div class="list-item" style="margin:0">
-                <div class="ico-tile">🧠</div>
-                <div><strong>Smart Hinglish</strong></div>
-                <div class="muted" style="margin-top:3px">Catches typos &amp; "bhejo" phrases.</div>
-              </div>
-              <div class="list-item" style="margin:0">
+              <div class="list-item" style="margin:0;cursor:pointer;background:linear-gradient(135deg,#fff,#ecfdf5)" onclick="showTab('automations')">
                 <div class="ico-tile">📩</div>
                 <div><strong>Lead Capture</strong></div>
-                <div class="muted" style="margin-top:3px">Collect Emails &amp; WhatsApp in DM.</div>
+                <div class="muted" style="margin-top:3px">Emails &amp; WhatsApp in DM.</div>
               </div>
-              <div class="list-item" style="margin:0">
+              <div class="list-item" style="margin:0;cursor:pointer;background:linear-gradient(135deg,#fff,#fefce8)" onclick="showTab('builder')">
+                <div class="ico-tile">🧠</div>
+                <div><strong>Smart Hinglish</strong></div>
+                <div class="muted" style="margin-top:3px">Catches typos &amp; "bhejo".</div>
+              </div>
+              <div class="list-item" style="margin:0;cursor:pointer;background:linear-gradient(135deg,#fff,#f0f9ff)" onclick="showTab('automations')">
                 <div class="ico-tile">🛡️</div>
                 <div><strong>Anti-Ban &amp; Bio-Link</strong></div>
-                <div class="muted" style="margin-top:3px">Safe DM caps + Bio-Link page.</div>
+                <div class="muted" style="margin-top:3px">Safe caps + Bio-Link page.</div>
               </div>
             </div>
           </div>
