@@ -314,7 +314,10 @@
                 <p id="heroSubtitleEl" class="muted" style="margin:0 0 14px">Connect your Instagram once. Automatically reply to Reel comments, verify followers with Follow-Gate, and send your link 24/7.</p>
                 <div style="display:flex;gap:10px;flex-wrap:wrap">
                   <a href="#" id="heroConnectBtn" class="btn" onclick="connectInstagramClick();return false;">📸 Connect with Instagram</a>
+                  <button id="disconnectIgBtn" class="btn-ghost hidden" onclick="disconnectInstagram()">Switch / Disconnect IG</button>
                   <button class="btn-ghost" data-ui-key="btnCreateAutomation" onclick="showTab('builder')">+ Create Automation</button>
+                  <button class="btn-ghost" onclick="showTab('simulator')">📱 Test Simulator</button>
+                  <button class="btn-ghost" onclick="showTab('demo')">▶ Watch Demo</button>
                 </div>
               </div>
               <svg class="hero-svg" width="240" height="130" viewBox="0 0 240 130" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
@@ -1131,11 +1134,13 @@
         badge.classList.add('live');
         igStat.textContent = handle;
         heroBtn.textContent = '✓ Instagram Connected';
+        document.getElementById('disconnectIgBtn')?.classList.remove('hidden');
       } else {
         badge.textContent = 'Not Connected';
         badge.classList.remove('live');
         igStat.textContent = 'Not Connected';
         heroBtn.textContent = '📸 Connect with Instagram';
+        document.getElementById('disconnectIgBtn')?.classList.add('hidden');
       }
 
       document.getElementById('webhookUrl').value = window.location.origin + '/api/webhook/instagram';
@@ -1233,6 +1238,7 @@
               <div class="muted">${escapeHtml(r.postTitle)}</div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button class="btn-ghost" onclick="editRule('${r.id}')">✏️ Edit</button>
               ${qrOn ? `<button class="btn-ghost" onclick="copyReelCta('${escapeHtml(kwFirst).replaceAll("'","")}', this)">📋 Copy Reel CTA</button>` : ''}
               ${qrOn ? `<button class="btn-ghost" onclick="showQrModal('${escapeHtml(r.name).replaceAll("'","")}', '${escapeHtml(tracked)}')">📱 QR</button>` : ''}
               <button class="btn-ghost" onclick="toggleRule('${r.id}', ${!r.active})">${r.active ? 'Active ✓' : 'Paused'}</button>
@@ -1326,7 +1332,7 @@
       const res = await fetch('/api/instagram/media');
       const data = await res.json();
       if (!data.connected) {
-        statusEl.innerHTML = 'Connect Instagram first to see your posts. <a href="/api/auth/instagram" style="color:var(--primary)">Connect now →</a>';
+        statusEl.innerHTML = 'Connect Instagram first to see your posts. <a href="#" onclick="connectInstagramClick();return false;" style="color:var(--primary)">Connect now →</a>';
         gridEl.innerHTML = '';
         return;
       }
@@ -1376,6 +1382,39 @@
       `;
     }
 
+    let editingRuleId = null;
+    function editRule(id) {
+      const r = (state.rules || []).find((x) => x.id === id);
+      if (!r) return;
+      editingRuleId = r.id;
+      setTriggerType(r.triggerType || 'comment');
+      selectedPostId = r.postId || 'ALL';
+      selectedPostTitle = r.postTitle || 'Any Post or Reel';
+      document.getElementById('ruleName').value = r.name || '';
+      document.getElementById('ruleKeywords').value = (r.keywords || []).join(', ');
+      document.getElementById('rulePublicReply').value = (r.publicReplies || []).join(' | ');
+      document.getElementById('ruleFollowGate').checked = Boolean(r.followGateEnabled);
+      document.getElementById('ruleNonFollower').value = r.nonFollowerMessage || '';
+      document.getElementById('ruleDm').value = r.dmMessage || '';
+      document.getElementById('ruleCtaLabel').value = r.ctaLabel || '';
+      document.getElementById('ruleCtaUrl').value = r.ctaUrl || '';
+      if (document.getElementById('ruleSmartFuzzy')) document.getElementById('ruleSmartFuzzy').checked = r.smartFuzzyEnabled !== false;
+      if (document.getElementById('ruleLeadCapture')) document.getElementById('ruleLeadCapture').checked = Boolean(r.leadCaptureEnabled);
+      if (document.getElementById('ruleLeadPrompt')) document.getElementById('ruleLeadPrompt').value = r.leadCapturePrompt || '';
+      if (document.getElementById('ruleWebhookUrl')) document.getElementById('ruleWebhookUrl').value = r.webhookUrl || '';
+      const saveBtn = document.querySelector('#tab-builder .btn[onclick="createRule()"]');
+      if (saveBtn) saveBtn.textContent = 'Update Flow ✓';
+      updateBuilderPreview();
+      showTab('builder');
+    }
+
+    async function disconnectInstagram() {
+      if (!confirm('Disconnect your current Instagram account? You can reconnect any IG account right after.')) return;
+      await fetch('/api/auth/instagram/disconnect', { method: 'POST' });
+      await loadMe();
+      await loadState();
+    }
+
     async function createRule() {
       const payload = {
         name: document.getElementById('ruleName').value,
@@ -1394,10 +1433,22 @@
         leadCapturePrompt: document.getElementById('ruleLeadPrompt')?.value || '',
         webhookUrl: document.getElementById('ruleWebhookUrl')?.value.trim() || ''
       };
-      await fetch('/api/rules', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
+      if (editingRuleId) {
+        payload.publicReplies = String(payload.publicReply || '').split('|').map((s) => s.trim()).filter(Boolean);
+        payload.keywords = String(payload.keywords || '').split(',').map((s) => s.trim()).filter(Boolean);
+        await fetch('/api/rules/' + editingRuleId, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        editingRuleId = null;
+        const saveBtn = document.querySelector('#tab-builder .btn[onclick="createRule()"]');
+        if (saveBtn) saveBtn.textContent = 'Save & Go Live 🚀';
+      } else {
+        await fetch('/api/rules', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      }
       await loadState();
       showTab('automations');
     }
@@ -1964,6 +2015,16 @@
 
     loadMe();
     loadState();
+    if (new URLSearchParams(window.location.search).get('signin_required') === '1') {
+      pendingIgConnect = true;
+      setAuthMode('register');
+      openAuthModal();
+      const errEl = document.getElementById('authError');
+      if (errEl) {
+        errEl.style.color = 'var(--primary)';
+        errEl.textContent = 'Create your free Flow account (or Sign In) first to connect Instagram!';
+      }
+    }
   </script>
 
   <div id="visualEditBar" class="hidden">

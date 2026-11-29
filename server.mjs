@@ -788,6 +788,23 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Disconnect / Switch Instagram Account
+  if (pathname === '/api/auth/instagram/disconnect' && req.method === 'POST') {
+    const db = loadDb();
+    const user = getSessionUser(req, db);
+    if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
+    user.igAccessToken = '';
+    user.igUsername = '';
+    user.igBusinessAccountId = '';
+    if (user.role === 'admin') {
+      db.settings.igAccessToken = '';
+      db.settings.igUsername = '';
+      db.settings.igBusinessAccountId = '';
+    }
+    saveDb(db);
+    return sendJson(res, 200, { ok: true });
+  }
+
   // 1-Click Instagram Connect (Requires logged-in Flow user first)
   if (pathname === '/api/auth/instagram' && req.method === 'GET') {
     const db = loadDb();
