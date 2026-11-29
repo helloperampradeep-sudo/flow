@@ -78,7 +78,17 @@ const DEFAULT_DB = {
     igBusinessAccountId: '',
     igUsername: '',
     mode: 'simulation',
-    planPriceInr: 499
+    planPriceInr: 699,
+    heroTitle: 'Turn Instagram Comments into Instant DMs & Followers',
+    heroSubtitle: 'Connect your Instagram once. Automatically reply to Reel comments, verify followers with Follow-Gate, and send your link 24/7.',
+    proPriceInr: 699,
+    proStrikeInr: 1199,
+    agencyPriceInr: 2499,
+    agencyStrikeInr: 2999,
+    supportEmail: 'flow@hancreative.in',
+    demoVideoUrl: '',
+    razorpayKeyId: '',
+    razorpayKeySecret: ''
   },
   rules: [],
   logs: [],
@@ -758,6 +768,81 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
+  // Admin: Grant Free Access for X Days to any Email (Influencers / Testers)
+  if (pathname === '/api/admin/grant-access' && req.method === 'POST') {
+    try {
+      const db = loadDb();
+      const admin = getSessionUser(req, db);
+      if (!admin || admin.role !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+      const body = await readBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      const plan = body.plan === 'agency' ? 'agency' : 'pro';
+      const days = Math.max(1, Math.min(3650, Number(body.days || 30)));
+      if (!email) return sendJson(res, 400, { error: 'Valid email is required.' });
+      const now = new Date();
+      const endDate = new Date(now.getTime() + days * 86400000).toISOString();
+      let user = db.users.find((u) => u.email === email);
+      let created = false;
+      if (!user) {
+        created = true;
+        user = {
+          id: `usr_${crypto.randomUUID().slice(0, 8)}`,
+          name: email.split('@')[0],
+          email,
+          phone: '',
+          passwordHash: hashPassword('Flow1234'),
+          role: 'user',
+          plan,
+          priceInr: 0,
+          planStartDate: now.toISOString(),
+          planEndDate: endDate,
+          igConnected: false,
+          loginCount: 0,
+          createdAt: now.toISOString()
+        };
+        db.users.push(user);
+      } else {
+        user.plan = plan;
+        user.priceInr = 0;
+        user.planStartDate = now.toISOString();
+        user.planEndDate = endDate;
+      }
+      saveDb(db);
+      return sendJson(res, 200, { ok: true, created, tempPassword: created ? 'Flow1234' : null, user: sanitizeUser(user) });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  // Admin: WordPress-style No-Code Site, Pricing & Razorpay Editor
+  if (pathname === '/api/admin/site-config' && req.method === 'POST') {
+    try {
+      const db = loadDb();
+      const admin = getSessionUser(req, db);
+      if (!admin || admin.role !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+      const body = await readBody(req);
+      db.settings = {
+        ...db.settings,
+        heroTitle: body.heroTitle ?? db.settings.heroTitle,
+        heroSubtitle: body.heroSubtitle ?? db.settings.heroSubtitle,
+        proPriceInr: Number(body.proPriceInr || db.settings.proPriceInr || 699),
+        proStrikeInr: Number(body.proStrikeInr || db.settings.proStrikeInr || 1199),
+        agencyPriceInr: Number(body.agencyPriceInr || db.settings.agencyPriceInr || 2499),
+        agencyStrikeInr: Number(body.agencyStrikeInr || db.settings.agencyStrikeInr || 2999),
+        supportEmail: body.supportEmail ?? db.settings.supportEmail ?? 'flow@hancreative.in',
+        demoVideoUrl: body.demoVideoUrl ?? db.settings.demoVideoUrl ?? '',
+        razorpayKeyId: body.razorpayKeyId ? String(body.razorpayKeyId).trim() : (db.settings.razorpayKeyId || ''),
+        razorpayKeySecret: (body.razorpayKeySecret && body.razorpayKeySecret !== '••••••••')
+          ? String(body.razorpayKeySecret).trim()
+          : (db.settings.razorpayKeySecret || '')
+      };
+      saveDb(db);
+      return sendJson(res, 200, { ok: true });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
   // Support Tickets (Consumer raises -> Owner Admin resolves)
   if (pathname === '/api/tickets' && req.method === 'GET') {
     const db = loadDb();
@@ -902,13 +987,17 @@ const server = http.createServer(async (req, res) => {
       if (!user) return sendJson(res, 401, { error: 'Please sign in first to upgrade.' });
       const body = await readBody(req);
       const plan = body.plan === 'agency' ? 'agency' : 'pro';
-      const amountInr = PLAN_PRICES[plan];
-      if (!RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET) {
+      const amountInr = plan === 'agency'
+        ? Number(db.settings.agencyPriceInr || PLAN_PRICES.agency)
+        : Number(db.settings.proPriceInr || PLAN_PRICES.pro);
+      const rzpKey = db.settings.razorpayKeyId || RAZORPAY_KEY_ID;
+      const rzpSecret = db.settings.razorpayKeySecret || RAZORPAY_KEY_SECRET;
+      if (!rzpKey || !rzpSecret) {
         return sendJson(res, 400, {
-          error: 'Razorpay not configured yet. Owner: add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Render Environment Variables.'
+          error: 'Razorpay not configured yet. Owner: add Razorpay keys in Admin -> Site & Razorpay Settings.'
         });
       }
-      const auth = Buffer.from(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`).toString('base64');
+      const auth = Buffer.from(`${rzpKey}:${rzpSecret}`).toString('base64');
       const rResp = await fetch('https://api.razorpay.com/v1/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Basic ${auth}` },
@@ -921,7 +1010,7 @@ const server = http.createServer(async (req, res) => {
       });
       const order = await rResp.json();
       if (!rResp.ok) return sendJson(res, 400, { error: order.error?.description || 'Razorpay order failed' });
-      return sendJson(res, 200, { keyId: RAZORPAY_KEY_ID, order, plan, amountInr });
+      return sendJson(res, 200, { keyId: rzpKey, order, plan, amountInr });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
     }
@@ -934,17 +1023,21 @@ const server = http.createServer(async (req, res) => {
       if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
       const body = await readBody(req);
       const { razorpay_order_id, razorpay_payment_id, razorpay_signature, plan } = body;
+      const rzpSecret = db.settings.razorpayKeySecret || RAZORPAY_KEY_SECRET;
       const expected = crypto
-        .createHmac('sha256', RAZORPAY_KEY_SECRET)
+        .createHmac('sha256', rzpSecret)
         .update(`${razorpay_order_id}|${razorpay_payment_id}`)
         .digest('hex');
       if (expected !== razorpay_signature) {
         return sendJson(res, 400, { error: 'Invalid payment signature.' });
       }
       const nextPlan = plan === 'agency' ? 'agency' : 'pro';
+      const paidAmt = nextPlan === 'agency'
+        ? Number(db.settings.agencyPriceInr || PLAN_PRICES.agency)
+        : Number(db.settings.proPriceInr || PLAN_PRICES.pro);
       const now = new Date();
       user.plan = nextPlan;
-      user.priceInr = PLAN_PRICES[nextPlan];
+      user.priceInr = paidAmt;
       user.planStartDate = now.toISOString();
       user.planEndDate = new Date(now.getTime() + 30 * 86400000).toISOString();
       db.payments = db.payments || [];
@@ -953,7 +1046,7 @@ const server = http.createServer(async (req, res) => {
         userId: user.id,
         email: user.email,
         plan: nextPlan,
-        amountInr: PLAN_PRICES[nextPlan],
+        amountInr: paidAmt,
         createdAt: new Date().toISOString()
       });
       saveDb(db);
@@ -1056,7 +1149,8 @@ const server = http.createServer(async (req, res) => {
         igUsername: activeIgUser || '',
         igBusinessAccountId: activeIgId || '',
         mode: activeToken ? 'live' : 'simulation',
-        igAccessToken: activeToken ? '••••••••' : ''
+        igAccessToken: activeToken ? '••••••••' : '',
+        razorpayKeySecret: db.settings.razorpayKeySecret ? '••••••••' : ''
       },
       rules,
       logs,

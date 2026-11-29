@@ -295,8 +295,8 @@
             <div class="row">
               <div style="max-width:560px">
                 <span class="pill live" style="margin-bottom:8px">⚡ Official Meta-Ready Automation</span>
-                <h2 style="font-size:22px;margin-bottom:6px">Turn Instagram Comments into Instant DMs &amp; Followers</h2>
-                <p class="muted" style="margin:0 0 14px">Connect your Instagram once. Automatically reply to Reel comments, verify followers with Follow-Gate, and send your link 24/7.</p>
+                <h2 id="heroTitleEl" style="font-size:22px;margin-bottom:6px">Turn Instagram Comments into Instant DMs &amp; Followers</h2>
+                <p id="heroSubtitleEl" class="muted" style="margin:0 0 14px">Connect your Instagram once. Automatically reply to Reel comments, verify followers with Follow-Gate, and send your link 24/7.</p>
                 <div style="display:flex;gap:10px;flex-wrap:wrap">
                   <a href="/api/auth/instagram" id="heroConnectBtn" class="btn">📸 Connect with Instagram</a>
                   <button class="btn-ghost" onclick="showTab('builder')">+ Create Automation</button>
@@ -365,15 +365,15 @@
               <div class="list-item" style="margin:0;border-color:var(--primary);background:var(--primary-soft);display:flex;flex-direction:column;justify-content:space-between">
                 <div>
                   <div class="row"><span class="stat-label" style="color:var(--primary)">Creator Pro</span><span class="pill live">Launch Offer</span></div>
-                  <div class="stat-val" style="font-size:24px;margin:4px 0 8px"><span class="muted" style="text-decoration:line-through;font-size:15px;margin-right:6px">₹1,199</span>₹699<span class="muted">/mo</span></div>
+                  <div class="stat-val" style="font-size:24px;margin:4px 0 8px"><span id="homeProStrike" class="muted" style="text-decoration:line-through;font-size:15px;margin-right:6px">₹1,199</span><span id="homeProPrice">₹699</span><span class="muted">/mo</span></div>
                   <div class="muted">1 IG Account • Unlimited DMs • Follow-Gate • PDF Hosting</div>
                 </div>
                 <button id="homeProBtn" class="btn" style="margin-top:14px;width:100%;justify-content:center" onclick="startCheckout('pro')">Claim ₹699 Offer</button>
               </div>
               <div class="list-item" style="margin:0;display:flex;flex-direction:column;justify-content:space-between">
                 <div>
-                  <div class="row"><span class="stat-label">Agency</span><span class="pill">Save ₹996</span></div>
-                  <div class="stat-val" style="font-size:24px;margin:4px 0 8px"><span class="muted" style="text-decoration:line-through;font-size:15px;margin-right:6px">₹2,999</span>₹2,499<span class="muted">/mo</span></div>
+                  <div class="row"><span class="stat-label">Agency</span><span class="pill">Launch Offer</span></div>
+                  <div class="stat-val" style="font-size:24px;margin:4px 0 8px"><span id="homeAgencyStrike" class="muted" style="text-decoration:line-through;font-size:15px;margin-right:6px">₹2,999</span><span id="homeAgencyPrice">₹2,499</span><span class="muted">/mo</span></div>
                   <div class="muted">Up to 5 IG accounts (₹500/acct) • DM Bot • Story Triggers</div>
                 </div>
                 <button id="homeAgencyBtn" class="btn-ghost" style="margin-top:14px;width:100%" onclick="startCheckout('agency')">Claim ₹2,499 Offer</button>
@@ -619,6 +619,45 @@
             <div class="card"><div class="stat-label">Payments Collected</div><div class="stat-val" id="admCollected">₹0</div></div>
             <div class="card"><div class="stat-label">Open Tickets</div><div class="stat-val" id="admOpenTickets">0</div></div>
           </div>
+          <div class="card" style="margin-bottom:20px">
+            <h2 style="margin-bottom:6px">🎁 Grant Free Access (Influencers / Testers)</h2>
+            <p class="muted" style="margin-top:0">Give any email free Pro or Agency access for exact days (7, 15, 30, 90, etc.).</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end">
+              <div><label>User Email</label><input id="grantEmail" type="email" placeholder="influencer@gmail.com" /></div>
+              <div><label>Plan</label><select id="grantPlan"><option value="pro">Creator Pro</option><option value="agency">Agency (5 IG)</option></select></div>
+              <div><label>Free Days</label><input id="grantDays" type="number" value="30" min="1" max="3650" /></div>
+              <button class="btn" onclick="grantFreeAccess()">Grant Free Access ✓</button>
+            </div>
+            <p id="grantStatus" class="muted" style="margin:8px 0 0"></p>
+          </div>
+
+          <div class="card" style="margin-bottom:20px">
+            <h2 style="margin-bottom:6px">🎨 WordPress-Style Site, Pricing &amp; Razorpay Editor</h2>
+            <p class="muted" style="margin-top:0">Change your website text, prices, demo video, or Razorpay keys anytime — zero coding needed.</p>
+            <div class="grid-2">
+              <div>
+                <label>Hero Headline</label><input id="cmsHeroTitle" />
+                <label>Hero Subtitle</label><textarea id="cmsHeroSubtitle"></textarea>
+                <label>YouTube Demo Video URL</label><input id="cmsDemoUrl" placeholder="https://youtu.be/..." />
+                <label>Support Email</label><input id="cmsSupportEmail" placeholder="flow@hancreative.in" />
+              </div>
+              <div>
+                <div class="row">
+                  <div style="flex:1"><label>Pro Price (₹)</label><input id="cmsProPrice" type="number" /></div>
+                  <div style="flex:1"><label>Pro Strike (₹)</label><input id="cmsProStrike" type="number" /></div>
+                </div>
+                <div class="row">
+                  <div style="flex:1"><label>Agency Price (₹)</label><input id="cmsAgencyPrice" type="number" /></div>
+                  <div style="flex:1"><label>Agency Strike (₹)</label><input id="cmsAgencyStrike" type="number" /></div>
+                </div>
+                <label>Razorpay Key ID (Live: rzp_live_...)</label><input id="cmsRzpKey" placeholder="rzp_live_..." />
+                <label>Razorpay Key Secret</label><input id="cmsRzpSecret" type="password" placeholder="Paste Key Secret" />
+              </div>
+            </div>
+            <button class="btn" style="margin-top:14px" onclick="saveSiteConfig()">Save &amp; Publish Changes 🚀</button>
+            <p id="cmsStatus" class="muted" style="margin:8px 0 0"></p>
+          </div>
+
           <div class="card" style="margin-bottom:20px">
             <div class="row" style="margin-bottom:12px">
               <h2 style="margin:0">Customer Support Tickets</h2>
@@ -917,6 +956,28 @@
       if (document.getElementById('demoVideoUrl')) {
         document.getElementById('demoVideoUrl').value = state.settings.demoVideoUrl || '';
       }
+      // Apply CMS site config dynamically
+      if (state.settings.heroTitle) document.getElementById('heroTitleEl').textContent = state.settings.heroTitle;
+      if (state.settings.heroSubtitle) document.getElementById('heroSubtitleEl').textContent = state.settings.heroSubtitle;
+      const proP = state.settings.proPriceInr || 699;
+      const proS = state.settings.proStrikeInr || 1199;
+      const agP = state.settings.agencyPriceInr || 2499;
+      const agS = state.settings.agencyStrikeInr || 2999;
+      if (document.getElementById('homeProPrice')) document.getElementById('homeProPrice').textContent = '₹' + proP;
+      if (document.getElementById('homeProStrike')) document.getElementById('homeProStrike').textContent = '₹' + proS;
+      if (document.getElementById('homeAgencyPrice')) document.getElementById('homeAgencyPrice').textContent = '₹' + agP;
+      if (document.getElementById('homeAgencyStrike')) document.getElementById('homeAgencyStrike').textContent = '₹' + agS;
+      if (document.getElementById('cmsHeroTitle')) {
+        document.getElementById('cmsHeroTitle').value = state.settings.heroTitle || '';
+        document.getElementById('cmsHeroSubtitle').value = state.settings.heroSubtitle || '';
+        document.getElementById('cmsDemoUrl').value = state.settings.demoVideoUrl || '';
+        document.getElementById('cmsSupportEmail').value = state.settings.supportEmail || 'flow@hancreative.in';
+        document.getElementById('cmsProPrice').value = proP;
+        document.getElementById('cmsProStrike').value = proS;
+        document.getElementById('cmsAgencyPrice').value = agP;
+        document.getElementById('cmsAgencyStrike').value = agS;
+        document.getElementById('cmsRzpKey').value = state.settings.razorpayKeyId || '';
+      }
 
       renderRules();
       renderLogs();
@@ -1189,6 +1250,52 @@
         await loadMyTickets();
       } else {
         statusEl.textContent = data.error || 'Could not submit ticket.';
+      }
+    }
+
+    async function grantFreeAccess() {
+      const email = document.getElementById('grantEmail').value.trim();
+      const plan = document.getElementById('grantPlan').value;
+      const days = document.getElementById('grantDays').value;
+      const statusEl = document.getElementById('grantStatus');
+      const res = await fetch('/api/admin/grant-access', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, plan, days })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        statusEl.textContent = `Granted ${plan.toUpperCase()} for ${days} days to ${email} ✓` + (data.created ? ` (New account password: ${data.tempPassword})` : '');
+        document.getElementById('grantEmail').value = '';
+        await loadAdminOverview();
+      } else {
+        statusEl.textContent = data.error || 'Failed to grant access.';
+      }
+    }
+
+    async function saveSiteConfig() {
+      const statusEl = document.getElementById('cmsStatus');
+      statusEl.textContent = 'Publishing...';
+      const payload = {
+        heroTitle: document.getElementById('cmsHeroTitle').value,
+        heroSubtitle: document.getElementById('cmsHeroSubtitle').value,
+        demoVideoUrl: document.getElementById('cmsDemoUrl').value.trim(),
+        supportEmail: document.getElementById('cmsSupportEmail').value.trim(),
+        proPriceInr: Number(document.getElementById('cmsProPrice').value),
+        proStrikeInr: Number(document.getElementById('cmsProStrike').value),
+        agencyPriceInr: Number(document.getElementById('cmsAgencyPrice').value),
+        agencyStrikeInr: Number(document.getElementById('cmsAgencyStrike').value),
+        razorpayKeyId: document.getElementById('cmsRzpKey').value.trim(),
+        razorpayKeySecret: document.getElementById('cmsRzpSecret').value.trim()
+      };
+      const res = await fetch('/api/admin/site-config', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        statusEl.textContent = 'Published live ✓ Refreshing site...';
+        await loadState();
+      } else {
+        statusEl.textContent = 'Error saving changes.';
       }
     }
 
