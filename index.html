@@ -364,17 +364,17 @@
               </div>
               <div class="list-item" style="margin:0;border-color:var(--primary);background:var(--primary-soft);display:flex;flex-direction:column;justify-content:space-between">
                 <div>
-                  <div class="row"><span class="stat-label" style="color:var(--primary)">Creator Pro</span><span class="pill live">50% OFF Launch Offer</span></div>
-                  <div class="stat-val" style="font-size:24px;margin:4px 0 8px"><span class="muted" style="text-decoration:line-through;font-size:15px;margin-right:6px">₹999</span>₹499<span class="muted">/mo</span></div>
-                  <div class="muted">Unlimited DMs • Follow-Gate • PDF Hosting • Post Picker</div>
+                  <div class="row"><span class="stat-label" style="color:var(--primary)">Creator Pro</span><span class="pill live">Launch Offer</span></div>
+                  <div class="stat-val" style="font-size:24px;margin:4px 0 8px"><span class="muted" style="text-decoration:line-through;font-size:15px;margin-right:6px">₹1,199</span>₹699<span class="muted">/mo</span></div>
+                  <div class="muted">1 IG Account • Unlimited DMs • Follow-Gate • PDF Hosting</div>
                 </div>
-                <button id="homeProBtn" class="btn" style="margin-top:14px;width:100%;justify-content:center" onclick="startCheckout('pro')">Claim ₹499 Offer</button>
+                <button id="homeProBtn" class="btn" style="margin-top:14px;width:100%;justify-content:center" onclick="startCheckout('pro')">Claim ₹699 Offer</button>
               </div>
               <div class="list-item" style="margin:0;display:flex;flex-direction:column;justify-content:space-between">
                 <div>
-                  <div class="row"><span class="stat-label">Agency</span><span class="pill">50% OFF</span></div>
-                  <div class="stat-val" style="font-size:24px;margin:4px 0 8px"><span class="muted" style="text-decoration:line-through;font-size:15px;margin-right:6px">₹4,999</span>₹2,499<span class="muted">/mo</span></div>
-                  <div class="muted">Up to 5 IG accounts • DM Bot • Story Triggers</div>
+                  <div class="row"><span class="stat-label">Agency</span><span class="pill">Save ₹996</span></div>
+                  <div class="stat-val" style="font-size:24px;margin:4px 0 8px"><span class="muted" style="text-decoration:line-through;font-size:15px;margin-right:6px">₹2,999</span>₹2,499<span class="muted">/mo</span></div>
+                  <div class="muted">Up to 5 IG accounts (₹500/acct) • DM Bot • Story Triggers</div>
                 </div>
                 <button id="homeAgencyBtn" class="btn-ghost" style="margin-top:14px;width:100%" onclick="startCheckout('agency')">Claim ₹2,499 Offer</button>
               </div>
@@ -568,11 +568,11 @@
               <h2>Plans &amp; Launch Offer</h2>
               <div class="list-item"><b>Free — ₹0/mo</b><div class="muted">Up to 100 DMs/month • Core Comment-to-DM</div></div>
               <div class="list-item row" style="border-color:var(--primary);background:var(--primary-soft)">
-                <div><b>Creator Pro — <span style="text-decoration:line-through;color:var(--muted)">₹999</span> ₹499/mo</b> <span class="pill live">50% OFF</span><div class="muted">Unlimited DMs • Follow-Gate • PDF Hosting • Post Picker</div></div>
+                <div><b>Creator Pro — <span style="text-decoration:line-through;color:var(--muted)">₹1,199</span> ₹699/mo</b> <span class="pill live">Launch Offer</span><div class="muted">1 IG Account • Unlimited DMs • Follow-Gate • PDF Hosting</div></div>
                 <button class="btn" onclick="startCheckout('pro')">Upgrade Pro</button>
               </div>
               <div class="list-item row">
-                <div><b>Agency — <span style="text-decoration:line-through;color:var(--muted)">₹4,999</span> ₹2,499/mo</b> <span class="pill">50% OFF</span><div class="muted">Up to 5 Instagram accounts • DM Bot • Story Triggers</div></div>
+                <div><b>Agency — <span style="text-decoration:line-through;color:var(--muted)">₹2,999</span> ₹2,499/mo</b> <span class="pill">Save ₹996</span><div class="muted">Up to 5 Instagram accounts (₹500/acct) • DM Bot • Story Triggers</div></div>
                 <button class="btn-ghost" onclick="startCheckout('agency')">Upgrade Agency</button>
               </div>
               <p id="billingStatus" class="muted" style="margin-top:8px"></p>
@@ -792,7 +792,7 @@
         amount: data.order.amount,
         currency: 'INR',
         name: 'Flow',
-        description: plan === 'agency' ? 'Agency Plan (₹2,499/mo)' : 'Creator Pro Plan (₹499/mo)',
+        description: plan === 'agency' ? 'Agency Plan (₹2,499/mo)' : 'Creator Pro Plan (₹699/mo)',
         order_id: data.order.id,
         handler: async function (response) {
           const vRes = await fetch('/api/billing/verify', {
@@ -830,7 +830,7 @@
       if (!currentUser) {
         if (homeCard) homeCard.classList.remove('hidden');
         freeBtn.textContent = 'Start Free';
-        proBtn.textContent = 'Claim ₹499 Offer';
+        proBtn.textContent = 'Claim ₹699 Offer';
         proBtn.disabled = false;
         agencyBtn.textContent = 'Claim ₹2,499 Offer';
         agencyBtn.disabled = false;
@@ -1249,7 +1249,7 @@
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="btn-ghost" onclick="setUserPlan('${u.id}','free')">Free (₹0)</button>
             <button class="btn-ghost" onclick="setUserPlan('${u.id}','owner_free')">Owner Free (₹0)</button>
-            <button class="btn-ghost" onclick="setUserPlan('${u.id}','pro')">Pro 30d (₹499)</button>
+            <button class="btn-ghost" onclick="setUserPlan('${u.id}','pro')">Pro 30d (₹699)</button>
             <button class="btn-ghost" onclick="setUserPlan('${u.id}','agency')">Agency 30d (₹2,499)</button>
             <button class="btn-ghost" onclick="adminResetPw('${u.id}')">Reset PW</button>
           </div>

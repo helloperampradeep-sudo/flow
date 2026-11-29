@@ -31,7 +31,7 @@ function hashPassword(pw) {
 const PLAN_PRICES = {
   free: 0,
   owner_free: 0,
-  pro: 499,
+  pro: 699,
   agency: 2499
 };
 
