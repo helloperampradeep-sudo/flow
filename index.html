@@ -585,7 +585,13 @@
           <div class="grid-2">
             <div class="card">
               <h2>Raise a Support Ticket</h2>
-              <p class="muted">Have a question or issue? Send a ticket directly to the Flow team — we'll reply right here.</p>
+              <p class="muted">Need help? Submit a ticket below or email us at <a href="mailto:flow@hancreative.in" style="color:var(--primary);font-weight:600">flow@hancreative.in</a>.</p>
+              <div id="guestTicketContact">
+                <label>Your Email</label>
+                <input id="ticketEmail" type="email" placeholder="you@example.com" />
+                <label>WhatsApp Number (optional)</label>
+                <input id="ticketPhone" type="tel" placeholder="+91 9876543210" />
+              </div>
               <label>Subject</label>
               <input id="ticketSubject" placeholder="e.g., Need help connecting Instagram" />
               <label>Describe Your Issue</label>
@@ -846,6 +852,7 @@
       const adminTab = document.getElementById('adminTabBtn');
       const adminTop = document.getElementById('adminTopBtn');
       const devBox = document.getElementById('ownerDevSettings');
+      const guestContact = document.getElementById('guestTicketContact');
       if (currentUser) {
         badge.textContent = `${currentUser.name}`;
         badge.classList.remove('hidden');
@@ -855,6 +862,7 @@
         adminTab.classList.toggle('hidden', !isAdmin);
         if (adminTop) adminTop.classList.toggle('hidden', !isAdmin);
         if (devBox) devBox.classList.toggle('hidden', !isAdmin);
+        if (guestContact) guestContact.classList.add('hidden');
       } else {
         badge.classList.add('hidden');
         authBtn.classList.remove('hidden');
@@ -862,6 +870,7 @@
         adminTab.classList.add('hidden');
         if (adminTop) adminTop.classList.add('hidden');
         if (devBox) devBox.classList.add('hidden');
+        if (guestContact) guestContact.classList.remove('hidden');
       }
       updatePlansUI();
     }
@@ -1165,10 +1174,12 @@
     async function submitTicket() {
       const subject = document.getElementById('ticketSubject').value.trim();
       const message = document.getElementById('ticketMessage').value.trim();
+      const email = document.getElementById('ticketEmail')?.value.trim() || '';
+      const phone = document.getElementById('ticketPhone')?.value.trim() || '';
       const statusEl = document.getElementById('ticketStatus');
       const res = await fetch('/api/tickets', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subject, message })
+        body: JSON.stringify({ subject, message, email, phone })
       });
       const data = await res.json();
       if (res.ok) {
