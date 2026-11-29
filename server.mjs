@@ -968,10 +968,11 @@ const server = http.createServer(async (req, res) => {
           if (igScope?.target_ids?.[0]) {
             igAccountId = String(igScope.target_ids[0]);
             const igInfoResp = await fetch(
-              `https://graph.facebook.com/v21.0/${encodeURIComponent(igAccountId)}?fields=id,username&access_token=${encodeURIComponent(activeToken)}`
+              `https://graph.facebook.com/v21.0/${encodeURIComponent(igAccountId)}?fields=id,username,profile_picture_url&access_token=${encodeURIComponent(activeToken)}`
             );
             const igInfo = await igInfoResp.json();
             if (igInfo.username) igUsername = igInfo.username;
+            if (igInfo.profile_picture_url && user) user.igProfilePic = igInfo.profile_picture_url;
           }
         } catch {}
       }
@@ -1508,15 +1509,19 @@ const server = http.createServer(async (req, res) => {
 
       if (igAccountId) {
         const igResp = await fetch(
-          `https://graph.facebook.com/v21.0/${encodeURIComponent(igAccountId)}?fields=id,username,media.limit(12){${fields}}&access_token=${encodeURIComponent(token)}`
+          `https://graph.facebook.com/v21.0/${encodeURIComponent(igAccountId)}?fields=id,username,profile_picture_url,media.limit(12){${fields}}&access_token=${encodeURIComponent(token)}`
         );
         const igData = await igResp.json();
         if (igResp.ok && !igData.error) {
           if (igData.username) {
             if (user) user.igUsername = igData.username;
             if (!user || user.role === 'admin') db.settings.igUsername = igData.username;
-            saveDb(db);
           }
+          if (igData.profile_picture_url) {
+            if (user) user.igProfilePic = igData.profile_picture_url;
+            if (!user || user.role === 'admin') db.settings.igProfilePic = igData.profile_picture_url;
+          }
+          saveDb(db);
           return sendJson(res, 200, { connected: true, media: igData.media?.data || [] });
         }
       }
@@ -1677,10 +1682,14 @@ const server = http.createServer(async (req, res) => {
     const activeIgId = user
       ? (user.igBusinessAccountId || (user.role === 'admin' ? db.settings.igBusinessAccountId : ''))
       : '';
+    const activeIgPic = user
+      ? (user.igProfilePic || (user.role === 'admin' ? db.settings.igProfilePic : ''))
+      : '';
     return sendJson(res, 200, {
       settings: {
         ...db.settings,
         igUsername: activeIgUser || '',
+        igProfilePic: activeIgPic || '',
         igBusinessAccountId: activeIgId || '',
         mode: activeToken ? 'live' : 'simulation',
         igAccessToken: activeToken ? '••••••••' : '',
