@@ -289,6 +289,7 @@
       </header>
 
       <main class="content">
+        <div id="globalBanner" class="hidden" style="background:linear-gradient(90deg,#4f46e5,#ec4899);color:#fff;padding:10px 16px;border-radius:10px;margin-bottom:16px;font-size:13px;font-weight:600;text-align:center"></div>
         <!-- 1. HOME -->
         <section id="tab-dashboard">
           <div class="card" style="margin-bottom:22px;background:linear-gradient(135deg,#eef2ff 0%,#fdf2f8 100%);border-color:#c7d2fe">
@@ -426,10 +427,10 @@
                 <h3><span class="step-badge">2</span>Comment Trigger</h3>
                 <label>Automation Name</label>
                 <input id="ruleName" placeholder="e.g., Free Guide DM" oninput="updateBuilderPreview()" />
-                <label>Trigger Keywords (comma-separated)</label>
+                <label>Trigger Keywords (comma-separated, or <code>*</code> for ALL comments)</label>
                 <input id="ruleKeywords" value="LINK, GUIDE" oninput="updateBuilderPreview()" />
-                <label>Public Comment Reply</label>
-                <input id="rulePublicReply" value="Sent you the link in DM! Check your inbox 🔥" oninput="updateBuilderPreview()" />
+                <label>Public Comment Replies (separate with <code>|</code> to rotate &amp; avoid spam)</label>
+                <input id="rulePublicReply" value="Sent you a DM! 🔥 | Check your inbox 📩 | Just messaged you! 🚀" oninput="updateBuilderPreview()" />
               </div>
 
               <div class="card">
@@ -643,6 +644,7 @@
               <div>
                 <label>Hero Headline</label><input id="cmsHeroTitle" />
                 <label>Hero Subtitle</label><textarea id="cmsHeroSubtitle"></textarea>
+                <label>Top Offer / Announcement Banner (leave blank to hide)</label><input id="cmsBanner" placeholder="e.g. 🎉 Use code FLOW20 for 20% OFF!" />
                 <label>YouTube Demo Video URL</label><input id="cmsDemoUrl" placeholder="https://youtu.be/..." />
                 <label>Support Email</label><input id="cmsSupportEmail" placeholder="flow@hancreative.in" />
               </div>
@@ -1011,6 +1013,12 @@
       // Apply CMS site config dynamically
       if (state.settings.heroTitle) document.getElementById('heroTitleEl').textContent = state.settings.heroTitle;
       if (state.settings.heroSubtitle) document.getElementById('heroSubtitleEl').textContent = state.settings.heroSubtitle;
+      const gBan = document.getElementById('globalBanner');
+      if (gBan) {
+        const bText = (state.settings.announcementBanner || '').trim();
+        gBan.textContent = bText;
+        gBan.classList.toggle('hidden', !bText);
+      }
       const proP = state.settings.proPriceInr || 699;
       const proS = state.settings.proStrikeInr || 1199;
       const agP = state.settings.agencyPriceInr || 2499;
@@ -1022,6 +1030,7 @@
       if (document.getElementById('cmsHeroTitle')) {
         document.getElementById('cmsHeroTitle').value = state.settings.heroTitle || '';
         document.getElementById('cmsHeroSubtitle').value = state.settings.heroSubtitle || '';
+        if (document.getElementById('cmsBanner')) document.getElementById('cmsBanner').value = state.settings.announcementBanner || '';
         document.getElementById('cmsDemoUrl').value = state.settings.demoVideoUrl || '';
         document.getElementById('cmsSupportEmail').value = state.settings.supportEmail || 'flow@hancreative.in';
         document.getElementById('cmsProPrice').value = proP;
@@ -1340,6 +1349,7 @@
       const payload = {
         heroTitle: document.getElementById('cmsHeroTitle').value,
         heroSubtitle: document.getElementById('cmsHeroSubtitle').value,
+        announcementBanner: document.getElementById('cmsBanner')?.value || '',
         demoVideoUrl: document.getElementById('cmsDemoUrl').value.trim(),
         supportEmail: document.getElementById('cmsSupportEmail').value.trim(),
         proPriceInr: Number(document.getElementById('cmsProPrice').value),

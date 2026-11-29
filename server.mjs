@@ -86,6 +86,7 @@ const DEFAULT_DB = {
     agencyPriceInr: 2499,
     agencyStrikeInr: 2999,
     supportEmail: 'flow@hancreative.in',
+    announcementBanner: '',
     demoVideoUrl: '',
     razorpayKeyId: '',
     razorpayKeySecret: '',
@@ -277,6 +278,7 @@ function matchRule(rules, commentText, mediaId, triggerType = 'comment') {
       continue;
     }
     const keywords = (rule.keywords || []).map((k) => k.trim().toLowerCase()).filter(Boolean);
+    if (keywords.includes('*')) return rule;
     const matched =
       rule.matchType === 'exact'
         ? keywords.some((k) => normalized === k)
@@ -909,6 +911,7 @@ const server = http.createServer(async (req, res) => {
         agencyPriceInr: Number(body.agencyPriceInr || db.settings.agencyPriceInr || 2499),
         agencyStrikeInr: Number(body.agencyStrikeInr || db.settings.agencyStrikeInr || 2999),
         supportEmail: body.supportEmail ?? db.settings.supportEmail ?? 'flow@hancreative.in',
+        announcementBanner: body.announcementBanner ?? db.settings.announcementBanner ?? '',
         demoVideoUrl: body.demoVideoUrl ?? db.settings.demoVideoUrl ?? '',
         razorpayKeyId: body.razorpayKeyId ? String(body.razorpayKeyId).trim() : (db.settings.razorpayKeyId || ''),
         razorpayKeySecret: (body.razorpayKeySecret && body.razorpayKeySecret !== '••••••••')
@@ -1285,7 +1288,10 @@ const server = http.createServer(async (req, res) => {
         publicReplyEnabled: body.publicReplyEnabled !== false,
         publicReplies: Array.isArray(body.publicReplies) && body.publicReplies.length
           ? body.publicReplies
-          : [String(body.publicReply || 'Sent you a DM! Check your inbox 🔥')],
+          : String(body.publicReply || 'Sent you a DM! Check your inbox 🔥')
+              .split('|')
+              .map((s) => s.trim())
+              .filter(Boolean),
         followGateEnabled: Boolean(body.followGateEnabled),
         nonFollowerMessage: String(
           body.nonFollowerMessage ||
