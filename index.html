@@ -201,6 +201,20 @@
 
     .nav-label-short { display: none; }
     .hidden { display: none !important; }
+    body.visual-edit-on [data-ui-key] {
+      outline: 2px dashed #ec4899 !important;
+      outline-offset: 2px;
+      cursor: pointer !important;
+      border-radius: 4px;
+    }
+    body.visual-edit-on [data-ui-key]:hover {
+      background: rgba(236, 72, 153, 0.14) !important;
+    }
+    #visualEditBar {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 9999;
+      background: #0f172a; color: #fff; padding: 10px 18px; border-radius: 999px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600;
+    }
 
     @media (max-width: 900px) {
       .app-shell { flex-direction: column; }
@@ -252,16 +266,16 @@
             <path d="M21 19H44V26.5H29V31.5H41V38.5H29V47H21V19Z" fill="white"/>
             <circle cx="45" cy="43" r="5" fill="#34d399"/>
           </svg>
-          <span>Flow</span>
+          <span data-ui-key="brandName">Flow</span>
         </div>
         <nav class="nav-list">
-          <button class="nav-item active" data-tab="dashboard" onclick="showTab('dashboard')"><span class="nav-ico">🏠</span><span class="nav-label-full">Home</span><span class="nav-label-short">Home</span></button>
-          <button class="nav-item" data-tab="automations" onclick="showTab('automations')"><span class="nav-ico">⚡</span><span class="nav-label-full">Flows</span><span class="nav-label-short">Flows</span></button>
-          <button class="nav-item mob-hide" data-tab="builder" onclick="showTab('builder')"><span class="nav-ico">✨</span><span class="nav-label-full">Create Flow</span><span class="nav-label-short">Create</span></button>
-          <button class="nav-item mob-hide" data-tab="simulator" onclick="showTab('simulator')"><span class="nav-ico">📱</span><span class="nav-label-full">Test Simulator</span><span class="nav-label-short">Test</span></button>
-          <button class="nav-item mob-hide" data-tab="demo" onclick="showTab('demo')"><span class="nav-ico">▶</span><span class="nav-label-full">Watch Demo</span><span class="nav-label-short">Demo</span></button>
-          <button class="nav-item" data-tab="connect" onclick="showTab('connect')"><span class="nav-ico">💳</span><span class="nav-label-full">Plans &amp; Connect</span><span class="nav-label-short">Plans</span></button>
-          <button class="nav-item" data-tab="help" onclick="showTab('help')"><span class="nav-ico">💬</span><span class="nav-label-full">Help &amp; Support</span><span class="nav-label-short">Help</span></button>
+          <button class="nav-item active" data-tab="dashboard" onclick="showTab('dashboard')"><span class="nav-ico">🏠</span><span class="nav-label-full" data-ui-key="navHome">Home</span><span class="nav-label-short">Home</span></button>
+          <button class="nav-item" data-tab="automations" onclick="showTab('automations')"><span class="nav-ico">⚡</span><span class="nav-label-full" data-ui-key="navFlows">Flows</span><span class="nav-label-short">Flows</span></button>
+          <button class="nav-item mob-hide" data-tab="builder" onclick="showTab('builder')"><span class="nav-ico">✨</span><span class="nav-label-full" data-ui-key="navCreate">Create Flow</span><span class="nav-label-short">Create</span></button>
+          <button class="nav-item mob-hide" data-tab="simulator" onclick="showTab('simulator')"><span class="nav-ico">📱</span><span class="nav-label-full" data-ui-key="navSim">Test Simulator</span><span class="nav-label-short">Test</span></button>
+          <button class="nav-item mob-hide" data-tab="demo" onclick="showTab('demo')"><span class="nav-ico">▶</span><span class="nav-label-full" data-ui-key="navDemo">Watch Demo</span><span class="nav-label-short">Demo</span></button>
+          <button class="nav-item" data-tab="connect" onclick="showTab('connect')"><span class="nav-ico">💳</span><span class="nav-label-full" data-ui-key="navPlans">Plans &amp; Connect</span><span class="nav-label-short">Plans</span></button>
+          <button class="nav-item" data-tab="help" onclick="showTab('help')"><span class="nav-ico">💬</span><span class="nav-label-full" data-ui-key="navHelp">Help &amp; Support</span><span class="nav-label-short">Help</span></button>
           <button class="nav-item mob-hide hidden" id="adminTabBtn" data-tab="admin" onclick="showTab('admin')"><span class="nav-ico">👑</span><span class="nav-label-full">Admin &amp; Revenue</span><span class="nav-label-short">Admin</span></button>
         </nav>
       </div>
@@ -284,7 +298,7 @@
           <button id="adminTopBtn" class="btn-ghost hidden" onclick="showTab('admin')">👑 Admin</button>
           <button id="authBtn" class="btn-ghost" onclick="openAuthModal()">Sign In / Free Account</button>
           <button id="logoutBtn" class="btn-ghost hidden" onclick="logout()">Logout</button>
-          <button class="btn" onclick="showTab('builder')">+ New Automation</button>
+          <button class="btn" data-ui-key="btnNewAutomation" onclick="showTab('builder')">+ New Automation</button>
         </div>
       </header>
 
@@ -295,12 +309,12 @@
           <div class="card" style="margin-bottom:22px;background:linear-gradient(135deg,#eef2ff 0%,#fdf2f8 100%);border-color:#c7d2fe">
             <div class="row">
               <div style="max-width:560px">
-                <span class="pill live" style="margin-bottom:8px">⚡ Official Meta-Ready Automation</span>
+                <span class="pill live" data-ui-key="heroPill" style="margin-bottom:8px">⚡ Official Meta-Ready Automation</span>
                 <h2 id="heroTitleEl" style="font-size:22px;margin-bottom:6px">Turn Instagram Comments into Instant DMs &amp; Followers</h2>
                 <p id="heroSubtitleEl" class="muted" style="margin:0 0 14px">Connect your Instagram once. Automatically reply to Reel comments, verify followers with Follow-Gate, and send your link 24/7.</p>
                 <div style="display:flex;gap:10px;flex-wrap:wrap">
-                  <a href="/api/auth/instagram" id="heroConnectBtn" class="btn">📸 Connect with Instagram</a>
-                  <button class="btn-ghost" onclick="showTab('builder')">+ Create Automation</button>
+                  <a href="#" id="heroConnectBtn" class="btn" onclick="connectInstagramClick();return false;">📸 Connect with Instagram</a>
+                  <button class="btn-ghost" data-ui-key="btnCreateAutomation" onclick="showTab('builder')">+ Create Automation</button>
                 </div>
               </div>
               <svg class="hero-svg" width="240" height="130" viewBox="0 0 240 130" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
@@ -385,20 +399,64 @@
 
         <!-- 2. AUTOMATIONS LIST -->
         <section id="tab-automations" class="hidden">
-          <div class="card">
+          <div id="bioLinkCard" class="card" style="margin-bottom:16px;background:linear-gradient(135deg,#f5f3ff,#fdf2f8);border-color:#ddd6fe">
+            <div class="row">
+              <div>
+                <h3 style="margin:0 0 4px">🔗 Your Public Bio-Link Page</h3>
+                <p class="muted" style="margin:0;font-size:13px">Put this link in your Instagram Bio — all your active Flows appear automatically with click tracking.</p>
+                <code id="userBioLinkUrl" style="display:inline-block;margin-top:6px;font-size:12px"></code>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn-ghost" onclick="copyText(document.getElementById('userBioLinkUrl').textContent, this)">Copy Bio Link</button>
+                <a id="openBioLinkBtn" class="btn" href="#" target="_blank">Open Page ↗</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:16px">
             <div class="row" style="margin-bottom:16px">
               <div>
-                <h2>Your Automations</h2>
+                <h2 data-ui-key="flowsHeading">Your Automations</h2>
                 <p class="muted" style="margin:0">Manage your active Comment-to-DM &amp; Follow-Gate rules.</p>
               </div>
               <button class="btn" onclick="showTab('builder')">+ New Automation</button>
             </div>
             <div id="rulesList"></div>
           </div>
+
+          <div id="capturedLeadsCard" class="card">
+            <div class="row" style="margin-bottom:12px">
+              <div>
+                <h2 style="margin:0">📩 Captured DM Leads (Email &amp; WhatsApp)</h2>
+                <p class="muted" style="margin:0">Automatically collected when users reply with their Email or Phone in DM.</p>
+              </div>
+              <button class="btn-ghost" onclick="exportCapturedLeadsCsv()">⬇ Export Leads CSV</button>
+            </div>
+            <div id="capturedLeadsList"><div class="muted">Sign in to view your captured DM leads.</div></div>
+          </div>
         </section>
 
         <!-- 3. MANYCHAT-STYLE FLOW BUILDER -->
         <section id="tab-builder" class="hidden">
+          <div id="flowTemplatesBar" class="card" style="margin-bottom:16px;background:var(--subtle)">
+            <div class="row" style="margin-bottom:8px">
+              <strong style="font-size:14px">⚡ 10 Inbuilt High-Converting Flow Templates (All Flow Types)</strong>
+              <span class="muted" style="font-size:12px">Click any template — auto-sets Trigger, Keywords, Follow-Gate &amp; DM in 1 second</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn-ghost" onclick="applyFlowTemplate('guide')">🎁 Free Reel Guide + Follow Gate</button>
+              <button class="btn-ghost" onclick="applyFlowTemplate('course')">💰 Course / Product Price</button>
+              <button class="btn-ghost" onclick="applyFlowTemplate('lead')">📧 Webinar + Email/WA Capture</button>
+              <button class="btn-ghost" onclick="applyFlowTemplate('ecom')">🛍️ E-Com Coupon DM</button>
+              <button class="btn-ghost" onclick="applyFlowTemplate('giveaway')">🎉 Giveaway Entry</button>
+              <button class="btn-ghost" onclick="applyFlowTemplate('affiliate')">🔗 Affiliate / Product Link</button>
+              <button class="btn-ghost" onclick="applyFlowTemplate('booking')">📞 DM Call Booking Bot</button>
+              <button class="btn-ghost" onclick="applyFlowTemplate('dmfaq')">🤖 Inbound DM FAQ Bot</button>
+              <button class="btn-ghost" onclick="applyFlowTemplate('storygift')">📖 Story Reply Reward</button>
+              <button class="btn-ghost" onclick="applyFlowTemplate('youtube')">🎥 Story → YouTube / Podcast</button>
+            </div>
+          </div>
+
           <div class="grid-2">
             <div>
               <div class="card" style="margin-bottom:16px">
@@ -407,9 +465,9 @@
                   <button class="btn-ghost" onclick="loadInstagramMedia()">↻ Load My Posts</button>
                 </div>
                 <div class="seg" style="margin-bottom:10px">
-                  <button class="seg-btn active" id="trigCommentBtn" onclick="setTriggerType('comment')">💬 Post/Reel Comment</button>
-                  <button class="seg-btn" id="trigDmBtn" onclick="setTriggerType('dm')">🤖 Inbound DM Bot</button>
-                  <button class="seg-btn" id="trigStoryBtn" onclick="setTriggerType('story')">📖 Story Reply</button>
+                  <button class="seg-btn active" id="trigCommentBtn" data-ui-key="trigCommentLabel" onclick="setTriggerType('comment')">💬 Post/Reel Comment</button>
+                  <button class="seg-btn" id="trigDmBtn" data-ui-key="trigDmLabel" onclick="setTriggerType('dm')">🤖 Inbound DM Bot</button>
+                  <button class="seg-btn" id="trigStoryBtn" data-ui-key="trigStoryLabel" onclick="setTriggerType('story')">📖 Story Reply</button>
                 </div>
                 <div id="postScopeWrap">
                   <div class="seg">
@@ -429,18 +487,24 @@
                 <input id="ruleName" placeholder="e.g., Free Guide DM" oninput="updateBuilderPreview()" />
                 <label>Trigger Keywords (comma-separated, or <code>*</code> for ALL comments)</label>
                 <input id="ruleKeywords" value="LINK, GUIDE" oninput="updateBuilderPreview()" />
+                <label id="smartFuzzyWrap" style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:8px">
+                  <input type="checkbox" id="ruleSmartFuzzy" checked style="width:auto" />
+                  <span>🧠 Smart Fuzzy &amp; Hinglish Match (catches typos like "lnk", "bhejo", "kitna")</span>
+                </label>
                 <label>Public Comment Replies (separate with <code>|</code> to rotate &amp; avoid spam)</label>
                 <input id="rulePublicReply" value="Sent you a DM! 🔥 | Check your inbox 📩 | Just messaged you! 🚀" oninput="updateBuilderPreview()" />
               </div>
 
               <div class="card">
-                <h3><span class="step-badge">3</span>Follow-Gate &amp; DM</h3>
-                <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
-                  <input type="checkbox" id="ruleFollowGate" checked style="width:auto" onchange="updateBuilderPreview()" />
-                  <span>Ask non-followers to follow before sending the link</span>
-                </label>
-                <label>Message for Non-Followers</label>
-                <textarea id="ruleNonFollower" oninput="updateBuilderPreview()">Hey {{username}}! 👋 Thanks for commenting! Please follow our page first so I can unlock the link for you.</textarea>
+                <h3><span class="step-badge">3</span>Follow-Gate, Lead Capture &amp; DM</h3>
+                <div id="followGateWrap">
+                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                    <input type="checkbox" id="ruleFollowGate" checked style="width:auto" onchange="updateBuilderPreview()" />
+                    <span>Ask non-followers to follow before sending the link</span>
+                  </label>
+                  <label>Message for Non-Followers</label>
+                  <textarea id="ruleNonFollower" oninput="updateBuilderPreview()">Hey {{username}}! 👋 Thanks for commenting! Please follow our page first so I can unlock the link for you.</textarea>
+                </div>
                 <label>Final DM Message (After Following)</label>
                 <textarea id="ruleDm" oninput="updateBuilderPreview()">Awesome, thanks for following {{username}}! 🎉 Here is your link:</textarea>
                 <div class="row">
@@ -453,11 +517,23 @@
                     <input id="ruleCtaUrl" value="https://hancreative.in" oninput="updateBuilderPreview()" />
                   </div>
                 </div>
-                <div style="margin-top:10px;padding:10px;background:var(--subtle);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                <div id="pdfUploadWrap" style="margin-top:10px;padding:10px;background:var(--subtle);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
                   <span class="muted" style="font-size:12px">📄 <b>Send a PDF / Ebook?</b> Upload &amp; Flow hosts it automatically:</span>
                   <input type="file" id="pdfUploadInput" accept=".pdf,.png,.jpg,.zip" style="width:auto;padding:4px;font-size:12px" onchange="uploadLeadPdf(this)" />
                 </div>
                 <p id="uploadStatus" class="muted" style="margin:6px 0 0;font-size:12px"></p>
+
+                <div id="leadCaptureWrap" style="margin-top:12px;padding:10px;border:1px solid var(--border);border-radius:8px">
+                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0">
+                    <input type="checkbox" id="ruleLeadCapture" style="width:auto" />
+                    <span>📩 Collect Email / WhatsApp in DM (Lead Capture)</span>
+                  </label>
+                  <input id="ruleLeadPrompt" style="margin-top:8px" value="📩 Reply with your Email or WhatsApp number to receive free updates!" placeholder="Prompt asking for Email or WhatsApp..." />
+                </div>
+                <div id="webhookPushWrap" style="margin-top:10px">
+                  <label>🔗 Webhook / Pabbly / Zapier URL (Optional)</label>
+                  <input id="ruleWebhookUrl" placeholder="https://connect.pabbly.com/workflow/sendwebhookdata/..." />
+                </div>
                 <div style="margin-top:18px;display:flex;gap:10px">
                   <button class="btn" onclick="createRule()">Save &amp; Go Live 🚀</button>
                   <button class="btn-ghost" onclick="showTab('automations')">Cancel</button>
@@ -541,7 +617,7 @@
             <div class="card">
               <h2>Instagram Connection</h2>
               <p class="muted">Connect your Instagram Professional account in 1 click to start automating comments &amp; DMs.</p>
-              <a href="/api/auth/instagram" class="btn" style="margin:6px 0 12px">📸 Connect with Instagram (1-Click)</a>
+              <a href="#" class="btn" style="margin:6px 0 12px" onclick="connectInstagramClick();return false;">📸 Connect with Instagram (1-Click)</a>
               <div class="list-item" style="background:var(--subtle);border-color:#cbd5e1;margin-top:4px">
                 <b style="font-size:12px">Using a Personal Instagram account?</b>
                 <div class="muted" style="font-size:12px">Meta requires a free Creator/Business account. Switch in 30 seconds: <i>Instagram Settings → Account type and tools → Switch to professional account → Creator</i>.</div>
@@ -665,17 +741,58 @@
             <p id="cmsStatus" class="muted" style="margin:8px 0 0"></p>
           </div>
 
+          <div class="card" style="margin-bottom:20px;border-color:#c7d2fe;background:linear-gradient(135deg,#eef2ff,#fdf2f8)">
+            <div class="row" style="margin-bottom:8px">
+              <div>
+                <h2 style="margin:0">✏️ 200% Complete Text &amp; UI Customizer (WordPress Style)</h2>
+                <p class="muted" style="margin:4px 0 0">Edit ANY label in your app — including <b>Inbound DM Bot</b>, <b>Story Reply</b>, menu tabs, buttons &amp; brand name — or click <b>Visual Edit Mode</b> and click any text directly on the page!</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn" id="visualEditToggleBtn" onclick="toggleVisualEditMode()">✏️ Turn ON Visual Edit Mode</button>
+                <button class="btn-ghost" onclick="resetAllUiTexts()">↺ Reset Default Text</button>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px">
+              <div><label>App / Brand Name</label><input id="txt_brandName" placeholder="Flow" /></div>
+              <div><label>Comment Trigger Label</label><input id="txt_trigCommentLabel" placeholder="💬 Post/Reel Comment" /></div>
+              <div><label>DM Bot Trigger Label</label><input id="txt_trigDmLabel" placeholder="🤖 Inbound DM Bot" /></div>
+              <div><label>Story Trigger Label</label><input id="txt_trigStoryLabel" placeholder="📖 Story Reply" /></div>
+              <div><label>Nav: Home</label><input id="txt_navHome" placeholder="Home" /></div>
+              <div><label>Nav: Flows</label><input id="txt_navFlows" placeholder="Flows" /></div>
+              <div><label>Nav: Create Flow</label><input id="txt_navCreate" placeholder="Create Flow" /></div>
+              <div><label>Nav: Test Simulator</label><input id="txt_navSim" placeholder="Test Simulator" /></div>
+              <div><label>Nav: Watch Demo</label><input id="txt_navDemo" placeholder="Watch Demo" /></div>
+              <div><label>Nav: Plans &amp; Connect</label><input id="txt_navPlans" placeholder="Plans & Connect" /></div>
+              <div><label>Nav: Help &amp; Support</label><input id="txt_navHelp" placeholder="Help & Support" /></div>
+              <div><label>Top CTA Button</label><input id="txt_btnNewAutomation" placeholder="+ New Automation" /></div>
+            </div>
+            <button class="btn" style="margin-top:12px" onclick="saveUiTextsFromAdmin()">Save All Custom Labels ✓</button>
+            <span id="uiTextSaveStatus" class="muted" style="margin-left:10px"></span>
+          </div>
+
           <div class="card" style="margin-bottom:20px">
-            <h2 style="margin-bottom:6px">🧩 Feature Switches (Turn Features ON/OFF Like WordPress Plugins)</h2>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:10px">
+            <h2 style="margin-bottom:6px">🧩 Feature Switches &amp; Anti-Ban Limits (Turn Any Feature ON/OFF)</h2>
+            <p class="muted" style="margin-top:0">Disable any feature anytime to hide it from users, or enable problem-solving tools below.</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:10px">
               <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featFollowGate" style="width:auto" checked /> Follow-Gate</label>
               <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featPdf" style="width:auto" checked /> PDF / File Hosting</label>
               <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featDmBot" style="width:auto" checked /> Inbound DM Bot</label>
               <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featStory" style="width:auto" checked /> Story Reply Triggers</label>
               <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featCoupons" style="width:auto" checked /> Promo / Coupon Codes</label>
               <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featWatermark" style="width:auto" checked /> Free "Sent via Flow" Tag</label>
+              <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featSmartFuzzy" style="width:auto" checked /> 🧠 Smart Fuzzy / Hinglish Match</label>
+              <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featLeadCapture" style="width:auto" checked /> 📩 DM Lead Capture (Email/WA)</label>
+              <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featTemplates" style="width:auto" checked /> ⚡ 1-Click Flow Templates</label>
+              <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featBioLink" style="width:auto" checked /> 🔗 Creator Bio-Link Page</label>
+              <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featAntiBan" style="width:auto" checked /> 🛡️ Anti-Ban Hourly Safety Cap</label>
+              <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featWebhook" style="width:auto" checked /> 🔗 Webhook / Pabbly / Zapier Push</label>
+              <label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="featQr" style="width:auto" checked /> 📱 QR Code &amp; Reel CTA Copy</label>
             </div>
-            <button class="btn-ghost" style="margin-top:12px" onclick="saveSiteConfig()">Save Feature Switches ✓</button>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px">
+              <div><label>Anti-Ban Delay (seconds)</label><input id="cmsAntiBanDelay" type="number" value="3" min="0" /></div>
+              <div><label>Max DMs / Hour per Account</label><input id="cmsMaxDmsHr" type="number" value="45" min="5" /></div>
+            </div>
+            <button class="btn-ghost" style="margin-top:12px" onclick="saveSiteConfig()">Save Feature Switches &amp; Safety ✓</button>
           </div>
 
           <div class="card" style="margin-bottom:20px">
@@ -781,6 +898,19 @@
       if (name === 'builder') { loadInstagramMedia(); updateBuilderPreview(); }
     }
 
+    let pendingIgConnect = false;
+    function connectInstagramClick() {
+      if (!currentUser) {
+        pendingIgConnect = true;
+        setAuthMode('register');
+        openAuthModal();
+        document.getElementById('authError').style.color = 'var(--primary)';
+        document.getElementById('authError').textContent = 'Create your free Flow account first to connect Instagram!';
+        return;
+      }
+      window.location.href = '/api/auth/instagram';
+    }
+
     function openAuthModal() {
       const m = document.getElementById('authModal');
       m.classList.remove('hidden'); m.style.display = 'flex';
@@ -831,6 +961,11 @@
       updateAuthUI();
       closeAuthModal();
       await loadState();
+      if (pendingIgConnect) {
+        pendingIgConnect = false;
+        window.location.href = '/api/auth/instagram';
+        return;
+      }
       if (currentUser.role === 'admin') showTab('admin');
     }
 
@@ -1040,34 +1175,66 @@
         document.getElementById('cmsRzpKey').value = state.settings.razorpayKeyId || '';
       }
       const f = state.settings.features || {};
-      if (document.getElementById('featFollowGate')) document.getElementById('featFollowGate').checked = f.followGate !== false;
-      if (document.getElementById('featPdf')) document.getElementById('featPdf').checked = f.pdfHosting !== false;
-      if (document.getElementById('featDmBot')) document.getElementById('featDmBot').checked = f.dmBot !== false;
-      if (document.getElementById('featStory')) document.getElementById('featStory').checked = f.storyTriggers !== false;
-      if (document.getElementById('featCoupons')) document.getElementById('featCoupons').checked = f.coupons !== false;
-      if (document.getElementById('featWatermark')) document.getElementById('featWatermark').checked = f.freeWatermark !== false;
+      const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = val !== false; };
+      setChk('featFollowGate', f.followGate);
+      setChk('featPdf', f.pdfHosting);
+      setChk('featDmBot', f.dmBot);
+      setChk('featStory', f.storyTriggers);
+      setChk('featCoupons', f.coupons);
+      setChk('featWatermark', f.freeWatermark);
+      setChk('featSmartFuzzy', f.smartFuzzy);
+      setChk('featLeadCapture', f.leadCapture);
+      setChk('featTemplates', f.flowTemplates);
+      setChk('featBioLink', f.bioLink);
+      setChk('featAntiBan', f.antiBanQueue);
+      setChk('featWebhook', f.webhookPush);
+      setChk('featQr', f.qrAndCaption);
+      if (document.getElementById('cmsAntiBanDelay')) document.getElementById('cmsAntiBanDelay').value = state.settings.antiBanDelaySec ?? 3;
+      if (document.getElementById('cmsMaxDmsHr')) document.getElementById('cmsMaxDmsHr').value = state.settings.maxDmsPerHour ?? 45;
+
       document.getElementById('couponApplyWrap')?.classList.toggle('hidden', f.coupons === false);
       document.getElementById('trigDmBtn')?.classList.toggle('hidden', f.dmBot === false);
       document.getElementById('trigStoryBtn')?.classList.toggle('hidden', f.storyTriggers === false);
+      document.getElementById('flowTemplatesBar')?.classList.toggle('hidden', f.flowTemplates === false);
+      document.getElementById('smartFuzzyWrap')?.classList.toggle('hidden', f.smartFuzzy === false);
+      document.getElementById('followGateWrap')?.classList.toggle('hidden', f.followGate === false);
+      document.getElementById('pdfUploadWrap')?.classList.toggle('hidden', f.pdfHosting === false);
+      document.getElementById('leadCaptureWrap')?.classList.toggle('hidden', f.leadCapture === false);
+      document.getElementById('webhookPushWrap')?.classList.toggle('hidden', f.webhookPush === false);
+      document.getElementById('bioLinkCard')?.classList.toggle('hidden', f.bioLink === false);
+      document.getElementById('capturedLeadsCard')?.classList.toggle('hidden', f.leadCapture === false);
 
+      const bioHandle = (state.settings.igUsername || currentUser?.id || 'creator').replace(/^@/, '');
+      const bioUrl = window.location.origin + '/u/' + encodeURIComponent(bioHandle);
+      if (document.getElementById('userBioLinkUrl')) document.getElementById('userBioLinkUrl').textContent = bioUrl;
+      if (document.getElementById('openBioLinkBtn')) document.getElementById('openBioLinkBtn').href = bioUrl;
+
+      applyUiTexts(state.settings.uiTexts || {}, state.settings.brandName);
       renderRules();
       renderLogs();
+      if (currentUser) loadCapturedLeads();
     }
 
     function renderRules() {
       const el = document.getElementById('rulesList');
+      const qrOn = state.settings?.features?.qrAndCaption !== false;
       if (!state.rules.length) {
         el.innerHTML = '<div class="muted">No automations yet. Click <b>+ New Automation</b> to create your first one!</div>';
         return;
       }
-      el.innerHTML = state.rules.map((r) => `
+      el.innerHTML = state.rules.map((r) => {
+        const kwFirst = (r.keywords && r.keywords[0]) ? r.keywords[0] : 'LINK';
+        const tracked = window.location.origin + '/r/' + r.id;
+        return `
         <div class="list-item">
           <div class="row">
             <div>
               <strong>${escapeHtml(r.name)}</strong>
               <div class="muted">${escapeHtml(r.postTitle)}</div>
             </div>
-            <div style="display:flex;gap:8px;align-items:center">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              ${qrOn ? `<button class="btn-ghost" onclick="copyReelCta('${escapeHtml(kwFirst).replaceAll("'","")}', this)">📋 Copy Reel CTA</button>` : ''}
+              ${qrOn ? `<button class="btn-ghost" onclick="showQrModal('${escapeHtml(r.name).replaceAll("'","")}', '${escapeHtml(tracked)}')">📱 QR</button>` : ''}
               <button class="btn-ghost" onclick="toggleRule('${r.id}', ${!r.active})">${r.active ? 'Active ✓' : 'Paused'}</button>
               <button class="btn-danger" onclick="deleteRule('${r.id}')">Delete</button>
             </div>
@@ -1076,10 +1243,12 @@
             <span class="pill">${r.triggerType === 'dm' ? '🤖 DM Bot' : r.triggerType === 'story' ? '📖 Story Reply' : '💬 Comment'}</span>
             ${(r.keywords || []).map((k) => `<span class="kw">${escapeHtml(k)}</span>`).join('')}
             ${r.followGateEnabled ? '<span class="pill">Follow-Gate ON</span>' : ''}
+            ${r.leadCaptureEnabled ? '<span class="pill live">Lead Capture ON</span>' : ''}
             <span class="muted" style="margin-left:6px">Clicks: <b>${r.clicksCount || 0}</b></span>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function renderLogs() {
@@ -1219,7 +1388,11 @@
         nonFollowerMessage: document.getElementById('ruleNonFollower').value,
         dmMessage: document.getElementById('ruleDm').value,
         ctaLabel: document.getElementById('ruleCtaLabel').value,
-        ctaUrl: document.getElementById('ruleCtaUrl').value
+        ctaUrl: document.getElementById('ruleCtaUrl').value,
+        smartFuzzyEnabled: document.getElementById('ruleSmartFuzzy')?.checked !== false,
+        leadCaptureEnabled: Boolean(document.getElementById('ruleLeadCapture')?.checked),
+        leadCapturePrompt: document.getElementById('ruleLeadPrompt')?.value || '',
+        webhookUrl: document.getElementById('ruleWebhookUrl')?.value.trim() || ''
       };
       await fetch('/api/rules', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1358,13 +1531,22 @@
         agencyStrikeInr: Number(document.getElementById('cmsAgencyStrike').value),
         razorpayKeyId: document.getElementById('cmsRzpKey').value.trim(),
         razorpayKeySecret: document.getElementById('cmsRzpSecret').value.trim(),
+        antiBanDelaySec: Number(document.getElementById('cmsAntiBanDelay')?.value ?? 3),
+        maxDmsPerHour: Number(document.getElementById('cmsMaxDmsHr')?.value ?? 45),
         features: {
           followGate: document.getElementById('featFollowGate')?.checked !== false,
           pdfHosting: document.getElementById('featPdf')?.checked !== false,
           dmBot: document.getElementById('featDmBot')?.checked !== false,
           storyTriggers: document.getElementById('featStory')?.checked !== false,
           coupons: document.getElementById('featCoupons')?.checked !== false,
-          freeWatermark: document.getElementById('featWatermark')?.checked !== false
+          freeWatermark: document.getElementById('featWatermark')?.checked !== false,
+          smartFuzzy: document.getElementById('featSmartFuzzy')?.checked !== false,
+          leadCapture: document.getElementById('featLeadCapture')?.checked !== false,
+          flowTemplates: document.getElementById('featTemplates')?.checked !== false,
+          bioLink: document.getElementById('featBioLink')?.checked !== false,
+          antiBanQueue: document.getElementById('featAntiBan')?.checked !== false,
+          webhookPush: document.getElementById('featWebhook')?.checked !== false,
+          qrAndCaption: document.getElementById('featQr')?.checked !== false
         }
       };
       const res = await fetch('/api/admin/site-config', {
@@ -1589,8 +1771,213 @@
       return String(s || '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
     }
 
+    // --- 200% WordPress-Style Complete UI Text & Visual Editor ---
+    const DEFAULT_UI_TEXTS = {};
+    document.querySelectorAll('[data-ui-key]').forEach((el) => {
+      DEFAULT_UI_TEXTS[el.dataset.uiKey] = el.textContent.trim();
+    });
+
+    function applyUiTexts(uiTexts = {}, brandName = '') {
+      const merged = { ...DEFAULT_UI_TEXTS, ...(uiTexts || {}) };
+      if (brandName) merged.brandName = brandName;
+      document.querySelectorAll('[data-ui-key]').forEach((el) => {
+        const k = el.dataset.uiKey;
+        if (merged[k]) el.textContent = merged[k];
+        const inp = document.getElementById('txt_' + k);
+        if (inp) inp.value = merged[k] || '';
+      });
+      if (merged.brandName) document.title = merged.brandName + ' — Instagram Comment & DM Automation';
+    }
+
+    let visualEditOn = false;
+    function toggleVisualEditMode() {
+      visualEditOn = !visualEditOn;
+      document.body.classList.toggle('visual-edit-on', visualEditOn);
+      document.getElementById('visualEditBar')?.classList.toggle('hidden', !visualEditOn);
+      const btn = document.getElementById('visualEditToggleBtn');
+      if (btn) btn.textContent = visualEditOn ? '✅ Visual Edit Mode ON (Click Any Text)' : '✏️ Turn ON Visual Edit Mode';
+    }
+
+    document.addEventListener('click', async (e) => {
+      if (!visualEditOn) return;
+      const target = e.target.closest('[data-ui-key]');
+      if (!target) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const key = target.dataset.uiKey;
+      const current = target.textContent.trim();
+      const next = prompt(`Edit text for "${key}":`, current);
+      if (next === null || !next.trim() || next.trim() === current) return;
+      const val = next.trim();
+      target.textContent = val;
+      const payload = { uiTexts: { [key]: val } };
+      if (key === 'brandName') payload.brandName = val;
+      await fetch('/api/admin/site-config', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      await loadState();
+    }, true);
+
+    async function saveUiTextsFromAdmin() {
+      const statusEl = document.getElementById('uiTextSaveStatus');
+      statusEl.textContent = 'Saving...';
+      const uiTexts = {};
+      Object.keys(DEFAULT_UI_TEXTS).forEach((k) => {
+        const inp = document.getElementById('txt_' + k);
+        if (inp && inp.value.trim()) uiTexts[k] = inp.value.trim();
+      });
+      const res = await fetch('/api/admin/site-config', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ brandName: uiTexts.brandName || 'Flow', uiTexts })
+      });
+      statusEl.textContent = res.ok ? 'All labels published live ✓' : 'Failed to save.';
+      if (res.ok) await loadState();
+    }
+
+    async function resetAllUiTexts() {
+      if (!confirm('Reset all custom labels back to defaults?')) return;
+      await fetch('/api/admin/site-config', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ brandName: 'Flow', resetUiTexts: true })
+      });
+      applyUiTexts(DEFAULT_UI_TEXTS, 'Flow');
+      await loadState();
+    }
+
+    // --- 10 Inbuilt High-Converting Flow Templates ---
+    function applyFlowTemplate(type) {
+      const templates = {
+        guide: {
+          trigger: 'comment', name: 'Free Reel Guide + Follow Gate', kw: 'GUIDE, PDF, FREE, LINK',
+          pub: 'Sent your free guide in DM! 📩 | Check your inbox 🔥', fg: true, lead: false,
+          dm: 'Awesome {{username}}! 🎉 Here is your free guide PDF:', cta: 'Download Free Guide'
+        },
+        course: {
+          trigger: 'comment', name: 'Course / Product Price & Link', kw: 'PRICE, COURSE, JOIN, DETAILS',
+          pub: 'Sent all course details & link to your DM! 🚀', fg: false, lead: false,
+          dm: 'Hey {{username}}! 👋 Here are the full details & enrollment link:', cta: 'View Course & Enroll'
+        },
+        lead: {
+          trigger: 'comment', name: 'Webinar + Email/WhatsApp Capture', kw: 'WEBINAR, REGISTER, SEAT',
+          pub: 'Sent your webinar invite in DM! 🎟️', fg: true, lead: true,
+          leadPrompt: '📩 Reply with your Email or WhatsApp number to get the Zoom reminder!',
+          dm: 'Your seat is reserved {{username}}! 🎉 Join link below:', cta: 'Reserve My Seat'
+        },
+        ecom: {
+          trigger: 'comment', name: 'E-Com Product Link + Coupon DM', kw: 'SHOP, BUY, LINK, CODE',
+          pub: 'Sent the product link & 20% OFF code in DM! 🛍️', fg: false, lead: false,
+          dm: 'Hey {{username}}! Use code SAVE20 at checkout for 20% OFF:', cta: 'Shop Now (20% OFF)'
+        },
+        giveaway: {
+          trigger: 'comment', name: 'Giveaway / Contest Entry', kw: 'WIN, GIVEAWAY, ENTER, *',
+          pub: 'You are entered! Check your DM for bonus entry steps 🎉', fg: true, lead: true,
+          leadPrompt: '📩 Reply with your Email or WhatsApp so we can contact you if you win!',
+          dm: 'Awesome {{username}}! 🏆 Your giveaway entry is confirmed! Complete your bonus step here:', cta: 'Claim Bonus Entry'
+        },
+        affiliate: {
+          trigger: 'comment', name: 'Affiliate / Amazon / Product Link', kw: 'LINK, OUTFIT, PRODUCT, BUY',
+          pub: 'Just DMed you the exact product link! ✨ | Sent to your inbox 📩', fg: false, lead: false,
+          dm: 'Hey {{username}}! 🛍️ Here is the exact product link from my Reel:', cta: 'View Product'
+        },
+        booking: {
+          trigger: 'dm', name: '1:1 Coaching / Call Booking Bot', kw: 'BOOK, CALL, COACHING, CONSULT',
+          pub: '', fg: false, lead: true,
+          leadPrompt: '📞 Please also share your WhatsApp number or Email so my team confirms your slot!',
+          dm: 'Hey {{username}}! 📅 Pick a convenient 1:1 call slot using my calendar link below:', cta: 'Book 1:1 Call'
+        },
+        dmfaq: {
+          trigger: 'dm', name: 'Inbound DM FAQ & Support Bot', kw: 'HELP, SUPPORT, PRICE, INFO',
+          pub: '', fg: false, lead: false,
+          dm: 'Hi {{username}}! 👋 Thanks for messaging! Here are our quick answers & direct link:', cta: 'Visit Help & Pricing'
+        },
+        storygift: {
+          trigger: 'story', name: 'Story Reply / Mention Reward', kw: '*, YES, SEND, GIFT',
+          pub: '', fg: true, lead: false,
+          dm: 'Thank you for replying to my Story {{username}}! 🎁 Here is your exclusive reward:', cta: 'Unlock Story Gift'
+        },
+        youtube: {
+          trigger: 'story', name: 'Story → YouTube / Podcast Episode', kw: 'VIDEO, EPISODE, WATCH, LINK',
+          pub: '', fg: false, lead: false,
+          dm: 'Hey {{username}}! 🎥 Here is the full episode / YouTube video link:', cta: 'Watch Full Video'
+        }
+      };
+      const t = templates[type];
+      if (!t) return;
+      setTriggerType(t.trigger);
+      document.getElementById('ruleName').value = t.name;
+      document.getElementById('ruleKeywords').value = t.kw;
+      if (t.pub) document.getElementById('rulePublicReply').value = t.pub;
+      document.getElementById('ruleFollowGate').checked = t.fg;
+      document.getElementById('ruleLeadCapture').checked = t.lead;
+      if (t.leadPrompt) document.getElementById('ruleLeadPrompt').value = t.leadPrompt;
+      document.getElementById('ruleDm').value = t.dm;
+      document.getElementById('ruleCtaLabel').value = t.cta;
+      updateBuilderPreview();
+    }
+
+    function copyReelCta(kw, btn) {
+      const msg = `Comment "${kw}" below and I'll DM you the direct link instantly! 👇📩`;
+      copyText(msg, btn);
+    }
+
+    function showQrModal(name, url) {
+      document.getElementById('qrModalTitle').textContent = name;
+      document.getElementById('qrModalUrl').textContent = url;
+      document.getElementById('qrModalImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(url);
+      document.getElementById('qrModal').classList.remove('hidden');
+    }
+
+    let capturedLeadsCache = [];
+    async function loadCapturedLeads() {
+      const el = document.getElementById('capturedLeadsList');
+      if (!el) return;
+      const res = await fetch('/api/leads');
+      if (!res.ok) return;
+      const data = await res.json();
+      capturedLeadsCache = data.leads || [];
+      if (!capturedLeadsCache.length) {
+        el.innerHTML = '<div class="muted">No DM leads captured yet. Turn ON "Collect Email / WhatsApp in DM" in any Flow!</div>';
+        return;
+      }
+      el.innerHTML = capturedLeadsCache.slice(0, 30).map((l) => `
+        <div class="list-item row">
+          <div>
+            <strong>${escapeHtml(l.igHandle)}</strong>
+            <div class="muted">${escapeHtml(l.email || '')} ${l.phone ? '• 📱 ' + escapeHtml(l.phone) : ''}</div>
+          </div>
+          <span class="muted" style="font-size:12px">${new Date(l.createdAt).toLocaleDateString('en-IN')}</span>
+        </div>
+      `).join('');
+    }
+
+    function exportCapturedLeadsCsv() {
+      if (!capturedLeadsCache.length) return alert('No captured DM leads to export yet.');
+      const rows = [['IG Handle', 'Email', 'Phone', 'Source Text', 'Date']];
+      capturedLeadsCache.forEach((l) => rows.push([l.igHandle, l.email, l.phone, l.sourceText, l.createdAt]));
+      const csv = rows.map((r) => r.map((v) => `"${String(v || '').replaceAll('"', '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = 'flow-captured-dm-leads.csv';
+      a.click();
+    }
+
     loadMe();
     loadState();
   </script>
+
+  <div id="visualEditBar" class="hidden">
+    <span>✏️ Visual Text Editor ON — Click any dashed text to edit</span>
+    <button class="btn" style="padding:5px 12px;font-size:12px" onclick="toggleVisualEditMode()">Done Editing ✓</button>
+  </div>
+
+  <div id="qrModal" class="hidden" style="position:fixed;inset:0;background:rgba(15,23,42,.6);display:grid;place-items:center;z-index:9999;padding:16px">
+    <div class="card" style="max-width:340px;width:100%;text-align:center">
+      <h3 id="qrModalTitle" style="margin-top:0">QR Code</h3>
+      <img id="qrModalImg" src="" alt="QR Code" style="width:220px;height:220px;border-radius:10px;border:1px solid var(--border);margin:8px auto" />
+      <p id="qrModalUrl" class="muted" style="font-size:11px;word-break:break-all"></p>
+      <button class="btn" style="width:100%;justify-content:center" onclick="document.getElementById('qrModal').classList.add('hidden')">Close</button>
+    </div>
+  </div>
 </body>
 </html>

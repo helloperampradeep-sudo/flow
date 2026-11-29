@@ -90,17 +90,28 @@ const DEFAULT_DB = {
     demoVideoUrl: '',
     razorpayKeyId: '',
     razorpayKeySecret: '',
+    antiBanDelaySec: 3,
+    maxDmsPerHour: 45,
+    uiTexts: {},
     features: {
       followGate: true,
       pdfHosting: true,
       dmBot: true,
       storyTriggers: true,
       coupons: true,
-      freeWatermark: true
+      freeWatermark: true,
+      smartFuzzy: true,
+      leadCapture: true,
+      flowTemplates: true,
+      bioLink: true,
+      antiBanQueue: true,
+      webhookPush: true,
+      qrAndCaption: true
     }
   },
   rules: [],
   logs: [],
+  leads: [],
   payments: [],
   tickets: [],
   coupons: []
@@ -267,7 +278,37 @@ function readBody(req) {
   });
 }
 
-function matchRule(rules, commentText, mediaId, triggerType = 'comment') {
+function levenshtein1(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, diffs = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    diffs++;
+    if (diffs > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else { i++; j++; }
+  }
+  return diffs + (a.length - i) + (b.length - j) <= 1;
+}
+
+const SYNONYM_GROUPS = [
+  ['link', 'lnk', 'bhejo', 'send', 'dm'],
+  ['price', 'kitna', 'cost', 'fee', 'rate'],
+  ['details', 'info', 'batao', 'explain'],
+  ['guide', 'pdf', 'ebook', 'free', 'notes']
+];
+
+function fuzzyContainsKeyword(normalized, keyword) {
+  if (normalized.includes(keyword)) return true;
+  const words = normalized.split(/[^a-z0-9]+/).filter(Boolean);
+  if (keyword.length >= 4 && words.some((w) => levenshtein1(w, keyword))) return true;
+  const grp = SYNONYM_GROUPS.find((g) => g.includes(keyword));
+  if (grp && words.some((w) => grp.includes(w))) return true;
+  return false;
+}
+
+function matchRule(rules, commentText, mediaId, triggerType = 'comment', smartFuzzyEnabled = true) {
   const normalized = String(commentText || '').trim().toLowerCase();
   if (!normalized) return null;
   for (const rule of rules) {
@@ -279,10 +320,11 @@ function matchRule(rules, commentText, mediaId, triggerType = 'comment') {
     }
     const keywords = (rule.keywords || []).map((k) => k.trim().toLowerCase()).filter(Boolean);
     if (keywords.includes('*')) return rule;
+    const useFuzzy = smartFuzzyEnabled && rule.smartFuzzyEnabled !== false;
     const matched =
       rule.matchType === 'exact'
         ? keywords.some((k) => normalized === k)
-        : keywords.some((k) => normalized.includes(k));
+        : keywords.some((k) => (useFuzzy ? fuzzyContainsKeyword(normalized, k) : normalized.includes(k)));
     if (matched) return rule;
   }
   return null;
@@ -337,12 +379,43 @@ const processedCommentIds = new Set();
 
 async function processAutomation(db, { username, commentText, isFollower, ruleId, commentId, senderId, mediaId, targetUserId, targetAccount, triggerType = 'comment' }) {
   const cleanUser = username.startsWith('@') ? username : `@${username}`;
+  const features = db.settings.features || {};
+
+  // Respect feature kill-switches for DM Bot & Story Triggers
+  if (triggerType === 'dm' && features.dmBot === false) {
+    return { matched: false, message: 'Inbound DM Bot is currently paused by the platform admin.' };
+  }
+  if (triggerType === 'story' && features.storyTriggers === false) {
+    return { matched: false, message: 'Story Reply Triggers are currently paused by the platform admin.' };
+  }
+
+  // Capture Email or Phone if present in inbound text (Lead Capture feature)
+  if (features.leadCapture !== false && commentText) {
+    const emailMatch = String(commentText).match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+    const phoneMatch = String(commentText).match(/(?:\+91[\s-]?)?[6-9]\d{9}/);
+    if (emailMatch || phoneMatch) {
+      db.leads = db.leads || [];
+      db.leads.unshift({
+        id: `lead_${crypto.randomUUID().slice(0, 8)}`,
+        userId: targetUserId || 'public',
+        igHandle: cleanUser,
+        email: emailMatch ? emailMatch[0] : '',
+        phone: phoneMatch ? phoneMatch[0] : '',
+        sourceText: String(commentText).slice(0, 120),
+        ruleId: ruleId || '',
+        createdAt: new Date().toISOString()
+      });
+      if (db.leads.length > 500) db.leads = db.leads.slice(0, 500);
+      saveDb(db);
+    }
+  }
+
   const scopedRules = targetUserId
     ? db.rules.filter((r) => !r.userId || r.userId === targetUserId)
     : db.rules;
   const rule = ruleId
     ? scopedRules.find((r) => r.id === ruleId)
-    : matchRule(scopedRules, commentText, mediaId, triggerType);
+    : matchRule(scopedRules, commentText, mediaId, triggerType, features.smartFuzzy !== false);
 
   if (!rule) {
     return { matched: false, message: 'No active automation rule matched this comment.' };
@@ -355,18 +428,35 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
     return { matched: false, message: 'Free plan monthly limit (100 DMs) reached.' };
   }
 
+  // Anti-Ban Hourly Safety Cap
+  if (features.antiBanQueue !== false && !ruleId) {
+    const oneHourAgo = Date.now() - 3600 * 1000;
+    const ownerKey = rule.userId || targetUserId || 'public';
+    const recentCount = (db.logs || []).filter(
+      (l) => l.userId === ownerKey && new Date(l.timestamp).getTime() >= oneHourAgo
+    ).length;
+    const maxPerHour = Number(db.settings.maxDmsPerHour || 45);
+    if (recentCount >= maxPerHour) {
+      return { matched: false, queued: true, message: `Anti-Ban Safety Cap (${maxPerHour} DMs/hr) reached to protect your Instagram account.` };
+    }
+  }
+
   rule.triggersCount += 1;
   const replies = rule.publicReplies?.length ? rule.publicReplies : ['Sent you a DM!'];
   const publicReply = rule.publicReplyEnabled
     ? replies[Math.floor(Math.random() * replies.length)]
     : null;
 
-  const needsFollowGate = rule.followGateEnabled && !isFollower;
+  const needsFollowGate = (features.followGate !== false) && rule.followGateEnabled && !isFollower;
   let dmText = needsFollowGate
     ? renderTemplate(rule.nonFollowerMessage, cleanUser)
     : renderTemplate(rule.dmMessage, cleanUser);
 
-  if (ownerPlan === 'free' && db.settings.features?.freeWatermark !== false) {
+  if (!needsFollowGate && features.leadCapture !== false && rule.leadCaptureEnabled) {
+    dmText += `\n\n${rule.leadCapturePrompt || '📩 Reply with your Email or WhatsApp number to receive free updates!'}`;
+  }
+
+  if (ownerPlan === 'free' && features.freeWatermark !== false) {
     dmText += '\n\n⚡ Sent via Flow (flow.hancreative.in)';
   }
 
@@ -431,6 +521,24 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
         buttons: dmButtons
       }).catch(() => {});
     }
+  }
+
+  if (features.webhookPush !== false && rule.webhookUrl && /^https?:\/\//i.test(rule.webhookUrl)) {
+    fetch(rule.webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event: 'flow_triggered',
+        ruleId: rule.id,
+        ruleName: rule.name,
+        triggerType,
+        username: cleanUser,
+        commentText,
+        status: logEntry.status,
+        ctaUrl: rule.ctaUrl,
+        timestamp: logEntry.timestamp
+      })
+    }).catch(() => {});
   }
 
   return { matched: true, rule, log: logEntry };
@@ -680,8 +788,14 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // 1-Click Instagram Connect (Meta Unified Login / Facebook Login for Business)
+  // 1-Click Instagram Connect (Requires logged-in Flow user first)
   if (pathname === '/api/auth/instagram' && req.method === 'GET') {
+    const db = loadDb();
+    const user = getSessionUser(req, db);
+    if (!user) {
+      res.writeHead(302, { Location: '/?signin_required=1' });
+      return res.end();
+    }
     if (IG_LOGIN_URL) {
       res.writeHead(302, { Location: IG_LOGIN_URL });
       return res.end();
@@ -904,6 +1018,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       db.settings = {
         ...db.settings,
+        brandName: body.brandName ?? db.settings.brandName ?? 'Flow',
         heroTitle: body.heroTitle ?? db.settings.heroTitle,
         heroSubtitle: body.heroSubtitle ?? db.settings.heroSubtitle,
         proPriceInr: Number(body.proPriceInr || db.settings.proPriceInr || 699),
@@ -917,6 +1032,13 @@ const server = http.createServer(async (req, res) => {
         razorpayKeySecret: (body.razorpayKeySecret && body.razorpayKeySecret !== '••••••••')
           ? String(body.razorpayKeySecret).trim()
           : (db.settings.razorpayKeySecret || ''),
+        antiBanDelaySec: body.antiBanDelaySec !== undefined ? Number(body.antiBanDelaySec) : (db.settings.antiBanDelaySec ?? 3),
+        maxDmsPerHour: body.maxDmsPerHour !== undefined ? Number(body.maxDmsPerHour) : (db.settings.maxDmsPerHour ?? 45),
+        uiTexts: body.resetUiTexts
+          ? {}
+          : (body.uiTexts && typeof body.uiTexts === 'object'
+              ? { ...(db.settings.uiTexts || {}), ...body.uiTexts }
+              : (db.settings.uiTexts || {})),
         features: body.features ? { ...(db.settings.features || {}), ...body.features } : db.settings.features
       };
       saveDb(db);
@@ -1025,6 +1147,65 @@ const server = http.createServer(async (req, res) => {
     saveDb(db);
     res.writeHead(302, { Location: rule.ctaUrl });
     return res.end();
+  }
+
+  // Public Creator Mini Bio-Link Page (/u/:handle)
+  if (pathname.startsWith('/u/') && req.method === 'GET') {
+    const db = loadDb();
+    if (db.settings.features?.bioLink === false) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      return res.end('Bio-Link feature is currently disabled.');
+    }
+    const handle = decodeURIComponent(pathname.slice(3)).replace(/^@/, '').trim().toLowerCase();
+    const creator = db.users.find(
+      (u) => (u.igUsername || '').toLowerCase() === handle || u.id === handle
+    );
+    const rules = (creator
+      ? db.rules.filter((r) => r.active && r.userId === creator.id && r.ctaUrl)
+      : db.rules.filter((r) => r.active && r.ctaUrl).slice(0, 8));
+    const escHtml = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    const title = creator?.igUsername ? `@${creator.igUsername}` : (creator?.name || (db.settings.brandName || 'Flow'));
+    const linksHtml = rules.length
+      ? rules.map((r) => `<a class="card" href="/r/${escHtml(r.id)}" target="_blank" rel="noopener"><span>${escHtml(r.name)}</span><span class="cta">${escHtml(r.ctaLabel || 'Open')} →</span></a>`).join('')
+      : '<p style="color:#a1a1b5">No active links yet.</p>';
+    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(title)} • Links</title><style>body{margin:0;min-height:100vh;background:linear-gradient(160deg,#0f0b1f,#1a1135);color:#fff;font-family:Inter,system-ui,sans-serif;display:flex;justify-content:center;padding:40px 16px}.wrap{width:100%;max-width:440px;text-align:center}.avatar{width:76px;height:76px;border-radius:50%;background:linear-gradient(135deg,#7c5cff,#ff4d8d);display:grid;place-items:center;font-size:30px;font-weight:800;margin:0 auto 14px}.card{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:15px 18px;margin-bottom:12px;color:#fff;text-decoration:none;font-weight:600;transition:.15s}.card:hover{transform:translateY(-2px);border-color:#7c5cff}.cta{color:#a896ff;font-size:13px}</style></head><body><div class="wrap"><div class="avatar">${escHtml(title.replace('@','').slice(0,1).toUpperCase())}</div><h1 style="margin:0 0 6px;font-size:22px">${escHtml(title)}</h1><p style="margin:0 0 24px;color:#b2b4d0;font-size:14px">Official Links &amp; Free Resources</p>${linksHtml}<p style="margin-top:28px;font-size:12px;color:#7e809f">Powered by ${escHtml(db.settings.brandName || 'Flow')}</p></div></body></html>`;
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(html);
+  }
+
+  // Captured DM Leads (Email / WhatsApp collected from flows)
+  if (pathname === '/api/leads' && req.method === 'GET') {
+    const db = loadDb();
+    const user = getSessionUser(req, db);
+    if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
+    const leads = user.role === 'admin'
+      ? (db.leads || [])
+      : (db.leads || []).filter((l) => l.userId === user.id);
+    return sendJson(res, 200, { leads });
+  }
+
+  if (pathname === '/api/leads' && req.method === 'POST') {
+    try {
+      const db = loadDb();
+      const user = getSessionUser(req, db);
+      const body = await readBody(req);
+      db.leads = db.leads || [];
+      const lead = {
+        id: `lead_${crypto.randomUUID().slice(0, 8)}`,
+        userId: user?.id || String(body.userId || 'public'),
+        igHandle: String(body.igHandle || '@visitor'),
+        email: String(body.email || '').trim(),
+        phone: String(body.phone || '').trim(),
+        sourceText: String(body.sourceText || 'Manual / Form'),
+        ruleId: String(body.ruleId || ''),
+        createdAt: new Date().toISOString()
+      };
+      db.leads.unshift(lead);
+      saveDb(db);
+      return sendJson(res, 201, { lead });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
   }
 
   // Built-in PDF / Lead Magnet Upload & Hosting
@@ -1302,6 +1483,12 @@ const server = http.createServer(async (req, res) => {
         ),
         ctaLabel: String(body.ctaLabel || 'Open Link'),
         ctaUrl: String(body.ctaUrl || 'https://example.com'),
+        smartFuzzyEnabled: body.smartFuzzyEnabled !== false,
+        leadCaptureEnabled: Boolean(body.leadCaptureEnabled),
+        leadCapturePrompt: String(
+          body.leadCapturePrompt || '📩 Reply with your Email or WhatsApp number to receive free updates!'
+        ),
+        webhookUrl: String(body.webhookUrl || '').trim(),
         triggersCount: 0,
         dmsSentCount: 0,
         followsGainedCount: 0
