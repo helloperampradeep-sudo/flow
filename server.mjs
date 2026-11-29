@@ -1513,6 +1513,14 @@ const server = http.createServer(async (req, res) => {
               return sendJson(res, 200, { connected: true, media: igData.media?.data || [] });
             }
           }
+          // Also try graph.instagram.com/me/media in case token is Unified IG-scoped
+          const igMeResp = await fetch(
+            `https://graph.instagram.com/v21.0/me/media?fields=${fields}&limit=12&access_token=${encodeURIComponent(token)}`
+          );
+          const igMeData = await igMeResp.json();
+          if (igMeResp.ok && !igMeData.error && Array.isArray(igMeData.data)) {
+            return sendJson(res, 200, { connected: true, media: igMeData.data });
+          }
         } catch {}
       }
 
@@ -1553,13 +1561,13 @@ const server = http.createServer(async (req, res) => {
     );
     const activeToken = user
       ? (user.igAccessToken || (user.role === 'admin' ? db.settings.igAccessToken : ''))
-      : db.settings.igAccessToken;
+      : '';
     const activeIgUser = user
       ? (user.igUsername || (user.role === 'admin' ? db.settings.igUsername : ''))
-      : db.settings.igUsername;
+      : '';
     const activeIgId = user
       ? (user.igBusinessAccountId || (user.role === 'admin' ? db.settings.igBusinessAccountId : ''))
-      : db.settings.igBusinessAccountId;
+      : '';
     return sendJson(res, 200, {
       settings: {
         ...db.settings,
