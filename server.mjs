@@ -82,7 +82,8 @@ const DEFAULT_DB = {
   },
   rules: [],
   logs: [],
-  payments: []
+  payments: [],
+  tickets: []
 };
 
 let pgPool = null;
@@ -198,6 +199,8 @@ function sanitizeUser(u) {
     role: u.role,
     plan: u.plan,
     priceInr: u.priceInr ?? PLAN_PRICES[u.plan] ?? 0,
+    planStartDate: u.planStartDate || u.createdAt || '',
+    planEndDate: u.planEndDate || '',
     igConnected: Boolean(u.igConnected),
     igUsername: u.igUsername || '',
     loginCount: u.loginCount || 0,
@@ -682,10 +685,12 @@ const server = http.createServer(async (req, res) => {
     }
     const users = db.users.map(sanitizeUser);
     const payments = db.payments || [];
+    const tickets = db.tickets || [];
     const totalRevenueInr = users.reduce((sum, u) => sum + (u.priceInr || 0), 0);
     const totalCollectedInr = payments.reduce((sum, p) => sum + (p.amountInr || 0), 0);
     const totalLogins = users.reduce((sum, u) => sum + (u.loginCount || 0), 0);
     const paidUsers = users.filter((u) => (u.priceInr || 0) > 0).length;
+    const openTickets = tickets.filter((t) => t.status !== 'resolved').length;
     return sendJson(res, 200, {
       metrics: {
         totalUsers: users.length,
@@ -693,11 +698,72 @@ const server = http.createServer(async (req, res) => {
         freeUsers: users.length - paidUsers,
         monthlyRevenueInr: totalRevenueInr,
         totalCollectedInr,
-        totalLogins
+        totalLogins,
+        openTickets
       },
       users,
-      payments
+      payments,
+      tickets
     });
+  }
+
+  // Support Tickets (Consumer raises -> Owner Admin resolves)
+  if (pathname === '/api/tickets' && req.method === 'GET') {
+    const db = loadDb();
+    const user = getSessionUser(req, db);
+    const tickets = (db.tickets || []).filter((t) => !user || t.userId === user.id || user.role === 'admin');
+    return sendJson(res, 200, { tickets: user ? tickets : [] });
+  }
+
+  if (pathname === '/api/tickets' && req.method === 'POST') {
+    try {
+      const db = loadDb();
+      const user = getSessionUser(req, db);
+      const body = await readBody(req);
+      const subject = String(body.subject || '').trim();
+      const message = String(body.message || '').trim();
+      if (!subject || !message) {
+        return sendJson(res, 400, { error: 'Please enter both a subject and message.' });
+      }
+      db.tickets = db.tickets || [];
+      const ticket = {
+        id: `tkt_${crypto.randomUUID().slice(0, 8)}`,
+        userId: user?.id || 'guest',
+        userName: user?.name || String(body.name || 'Visitor'),
+        userEmail: user?.email || String(body.email || ''),
+        userPhone: user?.phone || String(body.phone || ''),
+        subject,
+        message,
+        status: 'open',
+        adminReply: '',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      db.tickets.unshift(ticket);
+      saveDb(db);
+      return sendJson(res, 201, { ticket });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname.startsWith('/api/admin/tickets/') && pathname.endsWith('/reply') && req.method === 'POST') {
+    try {
+      const db = loadDb();
+      const admin = getSessionUser(req, db);
+      if (!admin || admin.role !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+      const ticketId = pathname.split('/')[4];
+      const body = await readBody(req);
+      const ticket = (db.tickets || []).find((t) => t.id === ticketId);
+      if (!ticket) return sendJson(res, 404, { error: 'Ticket not found.' });
+      ticket.adminReply = String(body.reply || '').trim();
+      ticket.status = body.status === 'open' ? 'open' : 'resolved';
+      ticket.updatedAt = new Date().toISOString();
+      saveDb(db);
+      return sendJson(res, 200, { ticket });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
   }
 
   if (pathname.startsWith('/api/admin/users/') && pathname.endsWith('/plan') && req.method === 'POST') {
@@ -715,6 +781,11 @@ const server = http.createServer(async (req, res) => {
       if (!target) return sendJson(res, 404, { error: 'User not found.' });
       target.plan = plan;
       target.priceInr = PLAN_PRICES[plan];
+      const now = new Date();
+      target.planStartDate = now.toISOString();
+      target.planEndDate = plan === 'free' || plan === 'owner_free'
+        ? ''
+        : new Date(now.getTime() + 30 * 86400000).toISOString();
       saveDb(db);
       return sendJson(res, 200, { user: sanitizeUser(target) });
     } catch (err) {
@@ -820,8 +891,11 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'Invalid payment signature.' });
       }
       const nextPlan = plan === 'agency' ? 'agency' : 'pro';
+      const now = new Date();
       user.plan = nextPlan;
       user.priceInr = PLAN_PRICES[nextPlan];
+      user.planStartDate = now.toISOString();
+      user.planEndDate = new Date(now.getTime() + 30 * 86400000).toISOString();
       db.payments = db.payments || [];
       db.payments.unshift({
         id: razorpay_payment_id,

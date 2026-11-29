@@ -256,11 +256,12 @@
         </div>
         <nav class="nav-list">
           <button class="nav-item active" data-tab="dashboard" onclick="showTab('dashboard')"><span class="nav-ico">🏠</span><span class="nav-label-full">Home</span><span class="nav-label-short">Home</span></button>
-          <button class="nav-item" data-tab="automations" onclick="showTab('automations')"><span class="nav-ico">⚡</span><span class="nav-label-full">Automations</span><span class="nav-label-short">Flows</span></button>
-          <button class="nav-item" data-tab="builder" onclick="showTab('builder')"><span class="nav-ico">✨</span><span class="nav-label-full">Create Flow</span><span class="nav-label-short">Create</span></button>
+          <button class="nav-item" data-tab="automations" onclick="showTab('automations')"><span class="nav-ico">⚡</span><span class="nav-label-full">Flows</span><span class="nav-label-short">Flows</span></button>
+          <button class="nav-item mob-hide" data-tab="builder" onclick="showTab('builder')"><span class="nav-ico">✨</span><span class="nav-label-full">Create Flow</span><span class="nav-label-short">Create</span></button>
           <button class="nav-item mob-hide" data-tab="simulator" onclick="showTab('simulator')"><span class="nav-ico">📱</span><span class="nav-label-full">Test Simulator</span><span class="nav-label-short">Test</span></button>
           <button class="nav-item mob-hide" data-tab="demo" onclick="showTab('demo')"><span class="nav-ico">▶</span><span class="nav-label-full">Watch Demo</span><span class="nav-label-short">Demo</span></button>
-          <button class="nav-item" data-tab="connect" onclick="showTab('connect')"><span class="nav-ico">⚙️</span><span class="nav-label-full">Settings &amp; Plans</span><span class="nav-label-short">Settings</span></button>
+          <button class="nav-item" data-tab="connect" onclick="showTab('connect')"><span class="nav-ico">💳</span><span class="nav-label-full">Plans &amp; Connect</span><span class="nav-label-short">Plans</span></button>
+          <button class="nav-item" data-tab="help" onclick="showTab('help')"><span class="nav-ico">💬</span><span class="nav-label-full">Help &amp; Support</span><span class="nav-label-short">Help</span></button>
           <button class="nav-item mob-hide hidden" id="adminTabBtn" data-tab="admin" onclick="showTab('admin')"><span class="nav-ico">👑</span><span class="nav-label-full">Admin &amp; Revenue</span><span class="nav-label-short">Admin</span></button>
         </nav>
       </div>
@@ -578,7 +579,30 @@
           </div>
         </section>
 
-        <!-- 7. ADMIN & REVENUE -->
+        <!-- 7. HELP & SUPPORT TICKETS -->
+        <section id="tab-help" class="hidden">
+          <div class="grid-2">
+            <div class="card">
+              <h2>Raise a Support Ticket</h2>
+              <p class="muted">Have a question or issue? Send a ticket directly to the Flow team — we'll reply right here.</p>
+              <label>Subject</label>
+              <input id="ticketSubject" placeholder="e.g., Need help connecting Instagram" />
+              <label>Describe Your Issue</label>
+              <textarea id="ticketMessage" placeholder="Tell us what happened..."></textarea>
+              <button class="btn" style="margin-top:14px" onclick="submitTicket()">Submit Ticket</button>
+              <p id="ticketStatus" class="muted" style="margin-top:8px"></p>
+            </div>
+            <div class="card">
+              <div class="row" style="margin-bottom:12px">
+                <h2 style="margin:0">Your Tickets</h2>
+                <button class="btn-ghost" onclick="showTab('demo')">▶ Watch Demo</button>
+              </div>
+              <div id="myTicketsList"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. ADMIN & REVENUE -->
         <section id="tab-admin" class="hidden">
           <div class="grid-4">
             <div class="card"><div class="stat-label">Total Users</div><div class="stat-val" id="admTotalUsers">0</div></div>
@@ -586,10 +610,18 @@
             <div class="card"><div class="stat-label">Paid Subscribers</div><div class="stat-val" id="admPaidUsers">0</div></div>
             <div class="card"><div class="stat-label">Monthly Revenue</div><div class="stat-val" id="admRevenue">₹0</div></div>
             <div class="card"><div class="stat-label">Payments Collected</div><div class="stat-val" id="admCollected">₹0</div></div>
+            <div class="card"><div class="stat-label">Open Tickets</div><div class="stat-val" id="admOpenTickets">0</div></div>
           </div>
           <div class="card" style="margin-bottom:20px">
             <div class="row" style="margin-bottom:12px">
-              <h2 style="margin:0">All Users, Login Data &amp; Leads (Email + WhatsApp)</h2>
+              <h2 style="margin:0">Customer Support Tickets</h2>
+              <span class="muted">Reply &amp; resolve user issues directly</span>
+            </div>
+            <div id="adminTicketsList"></div>
+          </div>
+          <div class="card" style="margin-bottom:20px">
+            <div class="row" style="margin-bottom:12px">
+              <h2 style="margin:0">Subscriptions, Start/End Dates &amp; Leads</h2>
               <button class="btn-ghost" onclick="exportLeadsCsv()">⬇ Export Leads CSV</button>
             </div>
             <div id="adminUsersTable"></div>
@@ -640,11 +672,12 @@
 
     const TAB_TITLES = {
       dashboard: 'Home',
-      automations: 'Automations',
-      builder: 'Create Automation',
+      automations: 'Flows',
+      builder: 'Create Flow',
       simulator: 'Test Simulator',
       demo: 'Watch Demo',
-      connect: 'Settings & Plans',
+      connect: 'Plans & Connect',
+      help: 'Help & Support',
       admin: 'Admin & Revenue'
     };
 
@@ -659,6 +692,7 @@
       if (name === 'demo') startDemoLoop();
       else stopDemoLoop();
       if (name === 'admin') loadAdminOverview();
+      if (name === 'help') loadMyTickets();
       if (name === 'builder') { loadInstagramMedia(); updateBuilderPreview(); }
     }
 
@@ -1047,6 +1081,55 @@
       await loadState();
     }
 
+    async function loadMyTickets() {
+      const res = await fetch('/api/tickets');
+      const data = await res.json();
+      const el = document.getElementById('myTicketsList');
+      if (!el) return;
+      const list = data.tickets || [];
+      el.innerHTML = list.length
+        ? list.map((t) => `
+          <div class="list-item">
+            <div class="row">
+              <strong>${escapeHtml(t.subject)}</strong>
+              <span class="pill ${t.status === 'resolved' ? 'live' : ''}">${escapeHtml(t.status)}</span>
+            </div>
+            <div class="muted" style="margin-top:4px">${escapeHtml(t.message)}</div>
+            ${t.adminReply ? `<div style="margin-top:8px;padding:8px;background:var(--primary-soft);border-radius:8px;font-size:12px"><b>Owner Reply:</b> ${escapeHtml(t.adminReply)}</div>` : ''}
+          </div>
+        `).join('')
+        : '<div class="muted">No support tickets yet.</div>';
+    }
+
+    async function submitTicket() {
+      const subject = document.getElementById('ticketSubject').value.trim();
+      const message = document.getElementById('ticketMessage').value.trim();
+      const statusEl = document.getElementById('ticketStatus');
+      const res = await fetch('/api/tickets', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subject, message })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById('ticketSubject').value = '';
+        document.getElementById('ticketMessage').value = '';
+        statusEl.textContent = 'Ticket submitted ✓ Our team will respond shortly.';
+        await loadMyTickets();
+      } else {
+        statusEl.textContent = data.error || 'Could not submit ticket.';
+      }
+    }
+
+    async function replyTicket(ticketId) {
+      const input = document.getElementById('reply_' + ticketId);
+      const reply = input ? input.value.trim() : '';
+      await fetch('/api/admin/tickets/' + ticketId + '/reply', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reply, status: 'resolved' })
+      });
+      await loadAdminOverview();
+    }
+
     let adminUsersCache = [];
     async function loadAdminOverview() {
       const res = await fetch('/api/admin/overview');
@@ -1054,27 +1137,51 @@
       const data = await res.json();
       adminUsersCache = data.users || [];
       const payments = data.payments || [];
+      const tickets = data.tickets || [];
       document.getElementById('admTotalUsers').textContent = data.metrics.totalUsers;
       document.getElementById('admTotalLogins').textContent = data.metrics.totalLogins || 0;
       document.getElementById('admPaidUsers').textContent = data.metrics.paidUsers;
       document.getElementById('admRevenue').textContent = '₹' + data.metrics.monthlyRevenueInr.toLocaleString('en-IN');
       document.getElementById('admCollected').textContent = '₹' + (data.metrics.totalCollectedInr || 0).toLocaleString('en-IN');
-      document.getElementById('adminUsersTable').innerHTML = adminUsersCache.map((u) => `
+      document.getElementById('admOpenTickets').textContent = data.metrics.openTickets || 0;
+
+      document.getElementById('adminTicketsList').innerHTML = tickets.length
+        ? tickets.map((t) => `
+          <div class="list-item">
+            <div class="row">
+              <div><strong>${escapeHtml(t.subject)}</strong> <span class="pill ${t.status === 'resolved' ? 'live' : ''}">${escapeHtml(t.status)}</span></div>
+              <span class="muted">${new Date(t.createdAt).toLocaleString()}</span>
+            </div>
+            <div class="muted" style="margin:4px 0">From: <b>${escapeHtml(t.userName)}</b> (${escapeHtml(t.userEmail || 'Guest')}${t.userPhone ? ' • ' + escapeHtml(t.userPhone) : ''})</div>
+            <div style="font-size:13px;margin-bottom:8px">${escapeHtml(t.message)}</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input id="reply_${t.id}" value="${escapeHtml(t.adminReply || '')}" placeholder="Type reply to customer..." style="flex:1;min-width:180px" />
+              <button class="btn" onclick="replyTicket('${t.id}')">Reply &amp; Resolve ✓</button>
+            </div>
+          </div>
+        `).join('')
+        : '<div class="muted">No support tickets yet.</div>';
+
+      document.getElementById('adminUsersTable').innerHTML = adminUsersCache.map((u) => {
+        const start = u.planStartDate ? new Date(u.planStartDate).toLocaleDateString() : '—';
+        const end = u.planEndDate ? new Date(u.planEndDate).toLocaleDateString() : 'Lifetime / Free';
+        const daysLeft = u.planEndDate ? Math.max(0, Math.ceil((new Date(u.planEndDate) - Date.now()) / 86400000)) + 'd left' : '—';
+        return `
         <div class="list-item row">
           <div>
             <strong>${escapeHtml(u.name)}</strong> <span class="pill">${escapeHtml(u.role)}</span>
             ${u.igConnected ? `<span class="pill live">IG: @${escapeHtml(u.igUsername || 'connected')}</span>` : ''}
             <div class="muted">📧 ${escapeHtml(u.email)} ${u.phone ? '• 📱 ' + escapeHtml(u.phone) : ''} • Plan: <b>${escapeHtml(u.plan)}</b> (₹${u.priceInr}/mo)</div>
-            <div class="muted" style="font-size:11px">Logins: ${u.loginCount || 0} • Last login: ${u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'N/A'}</div>
+            <div class="muted" style="font-size:11px">Start: ${start} • End: ${end} (${daysLeft}) • Logins: ${u.loginCount || 0}</div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="btn-ghost" onclick="setUserPlan('${u.id}','free')">Free (₹0)</button>
             <button class="btn-ghost" onclick="setUserPlan('${u.id}','owner_free')">Owner Free (₹0)</button>
-            <button class="btn-ghost" onclick="setUserPlan('${u.id}','pro')">Pro (₹499)</button>
-            <button class="btn-ghost" onclick="setUserPlan('${u.id}','agency')">Agency (₹1,999)</button>
+            <button class="btn-ghost" onclick="setUserPlan('${u.id}','pro')">Pro 30d (₹499)</button>
+            <button class="btn-ghost" onclick="setUserPlan('${u.id}','agency')">Agency 30d (₹1,999)</button>
           </div>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
       const payEl = document.getElementById('adminPaymentsTable');
       payEl.innerHTML = payments.length
         ? payments.map((p) => `<div class="list-item row"><div><b>${escapeHtml(p.email)}</b> • ${escapeHtml(p.plan.toUpperCase())}<div class="muted">Payment ID: <code>${escapeHtml(p.id)}</code> • ${new Date(p.createdAt).toLocaleString()}</div></div><span class="pill live">₹${p.amountInr}</span></div>`).join('')
