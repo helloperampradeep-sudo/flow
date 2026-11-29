@@ -12,24 +12,28 @@
       --sidebar: #ffffff;
       --card: #ffffff;
       --subtle: #f1f5f9;
-      --border: #e2e8f0;
+      --border: rgba(15, 23, 42, 0.08);
       --text: #0f172a;
       --muted: #64748b;
       --primary: #4f46e5;
       --primary-hover: #4338ca;
       --primary-soft: #eef2ff;
+      --accent: #ec4899;
       --green: #059669;
       --green-soft: #ecfdf5;
       --danger: #dc2626;
       --danger-soft: #fef2f2;
-      --radius: 12px;
-      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --radius: 16px;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      background:
+        radial-gradient(circle at 12% 0%, rgba(79, 70, 229, 0.06), transparent 42%),
+        radial-gradient(circle at 88% 0%, rgba(236, 72, 153, 0.06), transparent 42%),
+        var(--bg);
       color: var(--text);
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
@@ -73,12 +77,16 @@
       transition: all 0.15s ease;
     }
     .nav-item:hover { background: var(--subtle); color: var(--text); }
-    .nav-item.active { background: var(--primary-soft); color: var(--primary); }
+    .nav-item.active {
+      background: linear-gradient(135deg, rgba(79, 70, 229, 0.11), rgba(236, 72, 153, 0.09));
+      color: var(--primary);
+    }
 
     /* Main Content */
     .main-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     .topbar {
-      background: var(--card);
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
       padding: 14px 28px;
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -95,15 +103,17 @@
     }
     .pill.live { background: var(--green-soft); color: var(--green); border-color: #a7f3d0; }
     .btn {
-      background: var(--primary); color: #fff; border: none;
-      padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 13px;
+      background: linear-gradient(135deg, #4f46e5, #db2777); color: #fff; border: none;
+      padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 13px;
       cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
-      transition: background 0.15s;
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.22);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
-    .btn:hover { background: var(--primary-hover); }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(79, 70, 229, 0.3); }
     .btn-ghost {
       background: #fff; color: var(--text); border: 1px solid var(--border);
-      padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer;
+      padding: 9px 14px; border-radius: 10px; font-weight: 600; font-size: 13px; cursor: pointer;
+      transition: background 0.15s ease;
     }
     .btn-ghost:hover { background: var(--subtle); }
     .btn-danger {
@@ -328,8 +338,11 @@
                   <a href="#" id="heroConnectBtn" class="btn" onclick="connectInstagramClick();return false;">📸 Connect with Instagram</a>
                   <button id="disconnectIgBtn" class="btn-ghost hidden" onclick="disconnectInstagram()">Switch / Disconnect IG</button>
                   <button class="btn-ghost" data-ui-key="btnCreateAutomation" onclick="showTab('builder')">+ Create Automation</button>
-                  <button class="btn-ghost" onclick="showTab('simulator')">📱 Test Simulator</button>
-                  <button class="btn-ghost" onclick="showTab('demo')">▶ Watch Demo</button>
+                </div>
+                <div style="margin-top:10px;font-size:12px" class="muted">
+                  <a href="#" onclick="showTab('simulator');return false;" style="color:var(--primary);text-decoration:none;font-weight:600">📱 Test Simulator</a> &nbsp;•&nbsp;
+                  <a href="#" onclick="showTab('demo');return false;" style="color:var(--primary);text-decoration:none;font-weight:600">▶ Watch Demo</a> &nbsp;•&nbsp;
+                  <a href="#" onclick="showTab('connect');return false;" style="color:var(--primary);text-decoration:none;font-weight:600">💳 View Plans</a>
                 </div>
               </div>
               <svg class="hero-svg" width="240" height="130" viewBox="0 0 240 130" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
@@ -407,39 +420,15 @@
             </div>
           </div>
 
-          <div class="card" id="homePricingCard">
-            <div class="row" style="margin-bottom:14px">
+          <div class="card" id="homeActiveFlowsCard">
+            <div class="row" style="margin-bottom:12px">
               <div>
-                <h2 style="margin-bottom:2px">Simple Plans &amp; Pricing</h2>
-                <p class="muted" style="margin:0">Start free forever. Upgrade anytime as your Instagram grows.</p>
+                <h2 style="margin-bottom:2px">⚡ Active Flows</h2>
+                <p class="muted" style="margin:0">Your live Instagram automations running 24/7.</p>
               </div>
+              <button class="btn-ghost" onclick="showTab('automations')">Manage All Flows →</button>
             </div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">
-              <div class="list-item" style="margin:0;display:flex;flex-direction:column;justify-content:space-between">
-                <div>
-                  <div class="stat-label">Free</div>
-                  <div class="stat-val" style="font-size:24px;margin:4px 0 8px">₹0<span class="muted">/mo</span></div>
-                  <div class="muted">Up to 100 DMs/month • Core Comment-to-DM</div>
-                </div>
-                <button id="homeFreeBtn" class="btn-ghost" style="margin-top:14px;width:100%" onclick="handleFreePlanClick()">Start Free</button>
-              </div>
-              <div class="list-item" style="margin:0;border-color:var(--primary);background:var(--primary-soft);display:flex;flex-direction:column;justify-content:space-between">
-                <div>
-                  <div class="row"><span class="stat-label" style="color:var(--primary)">Creator Pro</span><span class="pill live">Launch Offer</span></div>
-                  <div class="stat-val" style="font-size:24px;margin:4px 0 8px"><span id="homeProStrike" class="muted" style="text-decoration:line-through;font-size:15px;margin-right:6px">₹1,199</span><span id="homeProPrice">₹699</span><span class="muted">/mo</span></div>
-                  <div class="muted">1 IG Account • Unlimited DMs • Follow-Gate • PDF Hosting</div>
-                </div>
-                <button id="homeProBtn" class="btn" style="margin-top:14px;width:100%;justify-content:center" onclick="startCheckout('pro')">Claim ₹699 Offer</button>
-              </div>
-              <div class="list-item" style="margin:0;display:flex;flex-direction:column;justify-content:space-between">
-                <div>
-                  <div class="row"><span class="stat-label">Agency</span><span class="pill">Launch Offer</span></div>
-                  <div class="stat-val" style="font-size:24px;margin:4px 0 8px"><span id="homeAgencyStrike" class="muted" style="text-decoration:line-through;font-size:15px;margin-right:6px">₹2,999</span><span id="homeAgencyPrice">₹2,499</span><span class="muted">/mo</span></div>
-                  <div class="muted">Up to 5 IG accounts (₹500/acct) • DM Bot • Story Triggers</div>
-                </div>
-                <button id="homeAgencyBtn" class="btn-ghost" style="margin-top:14px;width:100%" onclick="startCheckout('agency')">Claim ₹2,499 Offer</button>
-              </div>
-            </div>
+            <div id="homeActiveFlowsList"><div class="muted">No active flows yet. Click <b>+ Create Automation</b> to launch your first one!</div></div>
           </div>
         </section>
 
@@ -547,9 +536,9 @@
               </div>
               <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
                 <div>
-                  <span class="pill">🤖 DM Bot</span>
-                  <h3 style="margin:8px 0 4px">📞 DM Call Booking Bot</h3>
-                  <p class="muted" style="margin:0 0 12px;font-size:13px">When someone DMs "BOOK" or "CALL", send your calendar &amp; capture phone.</p>
+                  <span class="pill live">💬 Comment</span>
+                  <h3 style="margin:8px 0 4px">📞 Call Booking Bot</h3>
+                  <p class="muted" style="margin:0 0 12px;font-size:13px">Paste your Google Calendar / Cal.com link — auto-blocks slots &amp; sends email invites.</p>
                 </div>
                 <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('booking')">Use Template →</button>
               </div>
@@ -620,30 +609,28 @@
               </div>
 
               <div class="card" style="margin-bottom:16px">
-                <h3><span class="step-badge">2</span>Comment Trigger</h3>
+                <h3><span class="step-badge">2</span>Keywords &amp; Public Reply</h3>
                 <label>Automation Name</label>
                 <input id="ruleName" placeholder="e.g., Free Guide DM" oninput="updateBuilderPreview()" />
                 <label>Trigger Keywords (comma-separated, or <code>*</code> for ALL comments)</label>
                 <input id="ruleKeywords" value="LINK, GUIDE" oninput="updateBuilderPreview()" />
-                <label id="smartFuzzyWrap" style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:8px">
-                  <input type="checkbox" id="ruleSmartFuzzy" checked style="width:auto" />
-                  <span>🧠 Smart Fuzzy &amp; Hinglish Match (catches typos like "lnk", "bhejo", "kitna")</span>
-                </label>
-                <label>Public Comment Replies (separate with <code>|</code> to rotate &amp; avoid spam)</label>
+                <label>Public Comment Reply (separate with <code>|</code> to rotate)</label>
                 <input id="rulePublicReply" value="Sent you a DM! 🔥 | Check your inbox 📩 | Just messaged you! 🚀" oninput="updateBuilderPreview()" />
               </div>
 
               <div class="card">
-                <h3><span class="step-badge">3</span>Follow-Gate, Lead Capture &amp; DM</h3>
-                <div id="followGateWrap">
-                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
-                    <input type="checkbox" id="ruleFollowGate" checked style="width:auto" onchange="updateBuilderPreview()" />
-                    <span>Ask non-followers to follow before sending the link</span>
+                <h3><span class="step-badge">3</span>DM Message &amp; Link</h3>
+                <div id="followGateWrap" style="margin-bottom:10px">
+                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0">
+                    <input type="checkbox" id="ruleFollowGate" checked style="width:auto" onchange="document.getElementById('nonFollowerBox').classList.toggle('hidden', !this.checked);updateBuilderPreview()" />
+                    <span>🔒 Follow-Gate: Ask non-followers to follow first</span>
                   </label>
-                  <label>Message for Non-Followers</label>
-                  <textarea id="ruleNonFollower" oninput="updateBuilderPreview()">Hey {{username}}! 👋 Thanks for commenting! Please follow our page first so I can unlock the link for you.</textarea>
+                  <div id="nonFollowerBox">
+                    <label>Message for Non-Followers</label>
+                    <textarea id="ruleNonFollower" oninput="updateBuilderPreview()">Hey {{username}}! 👋 Thanks for commenting! Please follow our page first so I can unlock the link for you.</textarea>
+                  </div>
                 </div>
-                <label>Final DM Message (After Following)</label>
+                <label>Final DM Message</label>
                 <textarea id="ruleDm" oninput="updateBuilderPreview()">Awesome, thanks for following {{username}}! 🎉 Here is your link:</textarea>
                 <div class="row">
                   <div style="flex:1">
@@ -651,18 +638,22 @@
                     <input id="ruleCtaLabel" value="Get Free Access" oninput="updateBuilderPreview()" />
                   </div>
                   <div style="flex:1">
-                    <label>Destination URL (or upload PDF below)</label>
+                    <label>Destination URL</label>
                     <input id="ruleCtaUrl" value="https://hancreative.in" oninput="updateBuilderPreview()" />
                   </div>
                 </div>
-                <div id="pdfUploadWrap" style="margin-top:10px;padding:10px;background:var(--subtle);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-                  <span class="muted" style="font-size:12px">📄 <b>Send a PDF / Ebook?</b> Upload &amp; Flow hosts it automatically:</span>
-                  <input type="file" id="pdfUploadInput" accept=".pdf,.png,.jpg,.zip" style="width:auto;padding:4px;font-size:12px" onchange="uploadLeadPdf(this)" />
-                </div>
-                <p id="uploadStatus" class="muted" style="margin:6px 0 0;font-size:12px"></p>
 
-                <details style="margin-top:12px;border:1px solid var(--border);border-radius:8px;padding:10px">
-                  <summary style="cursor:pointer;font-weight:600;font-size:13px">⚙️ Advanced Options (Lead Capture &amp; Webhook Push)</summary>
+                <details style="margin-top:14px;border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+                  <summary style="cursor:pointer;font-weight:600;font-size:13px">⚙️ Pro Options (PDF Upload, Smart Match, Lead Capture &amp; Webhook)</summary>
+                  <label id="smartFuzzyWrap" style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:10px">
+                    <input type="checkbox" id="ruleSmartFuzzy" checked style="width:auto" />
+                    <span>🧠 Smart Fuzzy &amp; Hinglish Match (catches typos like "lnk", "bhejo", "kitna")</span>
+                  </label>
+                  <div id="pdfUploadWrap" style="margin-top:10px;padding:10px;background:var(--subtle);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                    <span class="muted" style="font-size:12px">📄 <b>Upload PDF / Ebook:</b></span>
+                    <input type="file" id="pdfUploadInput" accept=".pdf,.png,.jpg,.zip" style="width:auto;padding:4px;font-size:12px" onchange="uploadLeadPdf(this)" />
+                  </div>
+                  <p id="uploadStatus" class="muted" style="margin:6px 0 0;font-size:12px"></p>
                   <div id="leadCaptureWrap" style="margin-top:10px;padding:10px;background:var(--subtle);border-radius:8px">
                     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0">
                       <input type="checkbox" id="ruleLeadCapture" style="width:auto" />
@@ -1368,6 +1359,21 @@
     }
 
     function renderRules() {
+      const homeEl = document.getElementById('homeActiveFlowsList');
+      if (homeEl) {
+        const activeOnes = (state.rules || []).filter((r) => r.active);
+        homeEl.innerHTML = activeOnes.length
+          ? activeOnes.slice(0, 5).map((r) => `
+            <div class="list-item row">
+              <div>
+                <strong>${escapeHtml(r.name)}</strong>
+                <div class="muted">${(r.keywords || []).slice(0, 3).map((k) => escapeHtml(k)).join(', ')} • ${r.dmsSentCount || 0} DMs • ${r.clicksCount || 0} clicks</div>
+              </div>
+              <span class="pill live">Active ✓</span>
+            </div>
+          `).join('')
+          : '<div class="muted">No active flows yet. Click <b>+ Create Automation</b> to launch your first one!</div>';
+      }
       const el = document.getElementById('rulesList');
       const qrOn = state.settings?.features?.qrAndCaption !== false;
       if (!state.rules.length) {
@@ -1545,6 +1551,7 @@
       document.getElementById('ruleKeywords').value = (r.keywords || []).join(', ');
       document.getElementById('rulePublicReply').value = (r.publicReplies || []).join(' | ');
       document.getElementById('ruleFollowGate').checked = Boolean(r.followGateEnabled);
+      document.getElementById('nonFollowerBox')?.classList.toggle('hidden', !r.followGateEnabled);
       document.getElementById('ruleNonFollower').value = r.nonFollowerMessage || '';
       document.getElementById('ruleDm').value = r.dmMessage || '';
       document.getElementById('ruleCtaLabel').value = r.ctaLabel || '';
@@ -2101,10 +2108,10 @@
           dm: 'Hey {{username}}! 🛍️ Here is the exact product link from my Reel:', cta: 'View Product'
         },
         booking: {
-          trigger: 'dm', name: '1:1 Coaching / Call Booking Bot', kw: 'BOOK, CALL, COACHING, CONSULT',
-          pub: '', fg: false, lead: true,
+          trigger: 'comment', name: '1:1 Coaching / Call Booking Bot', kw: 'BOOK, CALL, COACHING, CONSULT',
+          pub: 'Sent my booking calendar link in DM! 📅 | Check your inbox 📩', fg: false, lead: true,
           leadPrompt: '📞 Please also share your WhatsApp number or Email so my team confirms your slot!',
-          dm: 'Hey {{username}}! 📅 Pick a convenient 1:1 call slot using my calendar link below:', cta: 'Book 1:1 Call'
+          dm: 'Hey {{username}}! 📅 Pick a convenient 1:1 call slot using my Google Calendar / Cal.com link below:', cta: 'Book 1:1 Call'
         },
         dmfaq: {
           trigger: 'dm', name: 'Inbound DM FAQ & Support Bot', kw: 'HELP, SUPPORT, PRICE, INFO',
@@ -2129,6 +2136,7 @@
       document.getElementById('ruleKeywords').value = t.kw;
       if (t.pub) document.getElementById('rulePublicReply').value = t.pub;
       document.getElementById('ruleFollowGate').checked = t.fg;
+      document.getElementById('nonFollowerBox')?.classList.toggle('hidden', !t.fg);
       document.getElementById('ruleLeadCapture').checked = t.lead;
       if (t.leadPrompt) document.getElementById('ruleLeadPrompt').value = t.leadPrompt;
       document.getElementById('ruleDm').value = t.dm;
