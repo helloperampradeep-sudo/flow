@@ -352,7 +352,7 @@
                 <h2 id="heroTitleEl" style="font-size:24px;margin:0 0 8px;color:#fff;letter-spacing:-0.02em">Turn Comments into Instant DMs &amp; Followers</h2>
                 <p id="heroSubtitleEl" style="margin:0 0 16px;color:#cbd5e1;font-size:14px">Auto-reply Reel comments, verify followers, and send links 24/7.</p>
                 <div style="display:flex;gap:10px;flex-wrap:wrap">
-                  <a href="#" id="heroConnectBtn" class="btn" onclick="connectInstagramClick();return false;">📸 Connect with Instagram</a>
+                  <a href="#" id="heroConnectBtn" class="btn" onclick="connectInstagramClick();return false;">📸 Connect Instagram (via Facebook)</a>
                   <button id="disconnectIgBtn" class="btn-ghost hidden" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.2)" onclick="disconnectInstagram()">Switch / Disconnect IG</button>
                   <button class="btn-ghost" data-ui-key="btnCreateAutomation" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.2)" onclick="showTab('builder')">+ Create Automation</button>
                 </div>
@@ -619,6 +619,14 @@
               </div>
               <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
                 <div>
+                  <span class="pill">🤖 DM Bot</span>
+                  <h3 style="margin:8px 0 4px">💬 Welcome "Hi" Auto-Bot</h3>
+                  <p class="muted" style="margin:0 0 12px;font-size:13px">Auto-reply to "hi", "hello" &amp; quick DMs with your brief.</p>
+                </div>
+                <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('welcome')">Use →</button>
+              </div>
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+                <div>
                   <span class="pill">📖 Story</span>
                   <h3 style="margin:8px 0 4px">📖 Story Reward</h3>
                   <p class="muted" style="margin:0 0 12px;font-size:13px">Gift users who reply to Stories.</p>
@@ -672,6 +680,12 @@
                     <div id="mediaPickerStatus" class="muted" style="margin-top:10px">Loading your posts...</div>
                     <div id="mediaGrid" class="media-grid"></div>
                   </div>
+                </div>
+                <div id="storyInfoBox" class="hidden" style="margin-top:10px;padding:10px 12px;background:var(--primary-soft);border-radius:10px;font-size:13px;color:var(--primary)">
+                  📖 <b>Works automatically on ALL active Stories &amp; Story mentions!</b> No post selection needed — every new Story you post is covered 24/7.
+                </div>
+                <div id="dmInfoBox" class="hidden" style="margin-top:10px;padding:10px 12px;background:var(--subtle);border-radius:10px;font-size:13px">
+                  🤖 <b>24/7 Inbound DM Auto-Bot:</b> Triggers whenever someone messages you (e.g. "hi", "hello", or <code>*</code> for any message).
                 </div>
               </div>
 
@@ -1357,7 +1371,7 @@
         badge.textContent = 'Not Connected';
         badge.classList.remove('live');
         igStat.textContent = 'Not Connected';
-        heroBtn.textContent = '📸 Connect with Instagram';
+        heroBtn.textContent = '📸 Connect Instagram (via Facebook)';
         document.getElementById('disconnectIgBtn')?.classList.add('hidden');
         document.getElementById('connectDisconnectBtn')?.classList.add('hidden');
         const cb = document.getElementById('connectIgBadge');
@@ -1516,8 +1530,10 @@
       document.getElementById('trigDmBtn').classList.toggle('active', t === 'dm');
       document.getElementById('trigStoryBtn').classList.toggle('active', t === 'story');
       document.getElementById('postScopeWrap').classList.toggle('hidden', t !== 'comment');
+      document.getElementById('storyInfoBox')?.classList.toggle('hidden', t !== 'story');
+      document.getElementById('dmInfoBox')?.classList.toggle('hidden', t !== 'dm');
       if (t === 'dm') selectedPostTitle = 'Inbound DM Message';
-      else if (t === 'story') selectedPostTitle = 'Instagram Story Reply';
+      else if (t === 'story') selectedPostTitle = 'All Active Instagram Stories';
       else if (selectedPostId === 'ALL') selectedPostTitle = 'Any Post or Reel';
       updateBuilderPreview();
     }
@@ -2205,6 +2221,12 @@
           trigger: 'dm', name: 'Inbound DM FAQ & Support Bot', kw: 'HELP, SUPPORT, PRICE, INFO',
           pub: '', fg: false, lead: false,
           dm: 'Hi {{username}}! 👋 Thanks for messaging! Here are our quick answers & direct link:', cta: 'Visit Help & Pricing'
+        },
+        welcome: {
+          trigger: 'dm', name: 'Welcome "Hi" & Brief Auto-Bot', kw: 'HI, HELLO, HEY, *',
+          pub: '', fg: false, lead: true,
+          leadPrompt: '📩 Need a callback? Reply with your WhatsApp number or Email!',
+          dm: 'Hey {{username}}! 👋 Welcome! Here is a quick brief on how we can help you + our direct link:', cta: 'Explore Services & Book'
         },
         storygift: {
           trigger: 'story', name: 'Story Reply / Mention Reward', kw: '*, YES, SEND, GIFT',
