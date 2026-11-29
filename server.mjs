@@ -823,7 +823,7 @@ const server = http.createServer(async (req, res) => {
     }
     const redirectUri = `${APP_BASE_URL}/api/auth/instagram/callback`;
     const scope = 'instagram_basic,instagram_manage_comments,instagram_manage_messages,pages_show_list,pages_read_engagement';
-    const oauthUrl = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(META_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code`;
+    const oauthUrl = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(META_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code&auth_type=rerequest`;
     res.writeHead(302, { Location: oauthUrl });
     return res.end();
   }
@@ -1443,6 +1443,30 @@ const server = http.createServer(async (req, res) => {
         saveDb(db);
         return sendJson(res, 200, { connected: true, media: pageIg.media?.data || [] });
       }
+
+      // Fallback 2: check Business Manager owned_pages if Page is inside a Business Portfolio
+      try {
+        const bizResp = await fetch(
+          `https://graph.facebook.com/v21.0/me/businesses?fields=name,owned_pages{name,access_token,instagram_business_account{id,username,media.limit(12){${fields}}},connected_instagram_account{id,username,media.limit(12){${fields}}}}&access_token=${encodeURIComponent(token)}`
+        );
+        const bizData = await bizResp.json();
+        for (const biz of bizData.data || []) {
+          const bPage = (biz.owned_pages?.data || []).find((p) => p.instagram_business_account || p.connected_instagram_account);
+          const bIg = bPage?.instagram_business_account || bPage?.connected_instagram_account;
+          if (bIg) {
+            if (user) {
+              user.igBusinessAccountId = bIg.id;
+              if (bIg.username) user.igUsername = bIg.username;
+            }
+            if (!user || user.role === 'admin') {
+              db.settings.igBusinessAccountId = bIg.id;
+              if (bIg.username) db.settings.igUsername = bIg.username;
+            }
+            saveDb(db);
+            return sendJson(res, 200, { connected: true, media: bIg.media?.data || [] });
+          }
+        }
+      } catch {}
       if (pagesData.error) {
         return sendJson(res, 200, { connected: true, media: [], error: pagesData.error.message });
       }
