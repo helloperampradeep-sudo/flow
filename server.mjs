@@ -1430,10 +1430,10 @@ const server = http.createServer(async (req, res) => {
     const db = loadDb();
     const user = getSessionUser(req, db);
     const rules = user
-      ? db.rules.filter((r) => r.userId === user.id || !r.userId)
+      ? db.rules.filter((r) => r.userId === user.id)
       : db.rules.filter((r) => !r.userId);
     const logs = user
-      ? db.logs.filter((l) => l.userId === user.id || !l.userId)
+      ? db.logs.filter((l) => l.userId === user.id)
       : db.logs.filter((l) => !l.userId);
     const stats = rules.reduce(
       (acc, r) => {
@@ -1445,9 +1445,15 @@ const server = http.createServer(async (req, res) => {
       },
       { totalTriggers: 0, totalDms: 0, totalFollows: 0, totalClicks: 0 }
     );
-    const activeToken = user?.igAccessToken || db.settings.igAccessToken;
-    const activeIgUser = user?.igUsername || db.settings.igUsername;
-    const activeIgId = user?.igBusinessAccountId || db.settings.igBusinessAccountId;
+    const activeToken = user
+      ? (user.igAccessToken || (user.role === 'admin' ? db.settings.igAccessToken : ''))
+      : db.settings.igAccessToken;
+    const activeIgUser = user
+      ? (user.igUsername || (user.role === 'admin' ? db.settings.igUsername : ''))
+      : db.settings.igUsername;
+    const activeIgId = user
+      ? (user.igBusinessAccountId || (user.role === 'admin' ? db.settings.igBusinessAccountId : ''))
+      : db.settings.igBusinessAccountId;
     return sendJson(res, 200, {
       settings: {
         ...db.settings,
@@ -1468,6 +1474,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const db = loadDb();
       const user = getSessionUser(req, db);
+      if (!user) return sendJson(res, 401, { error: 'Please sign in first to save an automation.' });
       const newRule = {
         id: `rule_${crypto.randomUUID().slice(0, 8)}`,
         userId: user?.id || null,
@@ -1523,9 +1530,14 @@ const server = http.createServer(async (req, res) => {
       const id = pathname.split('/').pop();
       const body = await readBody(req);
       const db = loadDb();
+      const user = getSessionUser(req, db);
+      if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
       const idx = db.rules.findIndex((r) => r.id === id);
       if (idx === -1) return sendJson(res, 404, { error: 'Rule not found' });
-      db.rules[idx] = { ...db.rules[idx], ...body, id };
+      if (db.rules[idx].userId !== user.id && user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'You can only edit your own automations.' });
+      }
+      db.rules[idx] = { ...db.rules[idx], ...body, id, userId: db.rules[idx].userId };
       saveDb(db);
       return sendJson(res, 200, { rule: db.rules[idx] });
     } catch (err) {
@@ -1536,6 +1548,13 @@ const server = http.createServer(async (req, res) => {
   if (pathname.startsWith('/api/rules/') && req.method === 'DELETE') {
     const id = pathname.split('/').pop();
     const db = loadDb();
+    const user = getSessionUser(req, db);
+    if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
+    const target = db.rules.find((r) => r.id === id);
+    if (!target) return sendJson(res, 404, { error: 'Rule not found' });
+    if (target.userId !== user.id && user.role !== 'admin') {
+      return sendJson(res, 403, { error: 'You can only delete your own automations.' });
+    }
     db.rules = db.rules.filter((r) => r.id !== id);
     saveDb(db);
     return sendJson(res, 200, { deleted: true });

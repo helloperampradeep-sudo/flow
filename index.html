@@ -364,6 +364,37 @@
             <div id="logsList"></div>
           </div>
 
+          <div class="card" style="margin-bottom:22px">
+            <h2 style="margin-bottom:4px">Everything Included to Grow &amp; Monetize Instagram</h2>
+            <p class="muted" style="margin:0 0 14px">Built for Indian creators, coaches, e-commerce brands &amp; agencies — zero coding needed.</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px">
+              <div class="list-item" style="margin:0">
+                <strong>💬 Reel &amp; Post Comment-to-DM</strong>
+                <div class="muted" style="margin-top:4px">Auto-reply publicly with rotated comments &amp; send instant DMs in 1.2s.</div>
+              </div>
+              <div class="list-item" style="margin:0">
+                <strong>🔒 Follow-Gate Follower Growth</strong>
+                <div class="muted" style="margin-top:4px">Ask non-followers to follow your page first before unlocking your PDF or link.</div>
+              </div>
+              <div class="list-item" style="margin:0">
+                <strong>🤖 DM Bot &amp; 📖 Story Triggers</strong>
+                <div class="muted" style="margin-top:4px">Automate replies to Story mentions, Story replies &amp; incoming DMs 24/7.</div>
+              </div>
+              <div class="list-item" style="margin:0">
+                <strong>🧠 Smart Hinglish &amp; Fuzzy Match</strong>
+                <div class="muted" style="margin-top:4px">Catches typos ("lnk") &amp; phrases ("bhejo", "kitna") so you never miss a lead.</div>
+              </div>
+              <div class="list-item" style="margin:0">
+                <strong>📩 Email &amp; WhatsApp Lead Capture</strong>
+                <div class="muted" style="margin-top:4px">Collect contacts inside DM, export CSV, or push to Pabbly / Zapier / Sheets.</div>
+              </div>
+              <div class="list-item" style="margin:0">
+                <strong>🛡️ Anti-Ban Queue &amp; 🔗 Bio-Link</strong>
+                <div class="muted" style="margin-top:4px">Hourly DM safety caps protect your IG + free public Bio-Link &amp; QR codes.</div>
+              </div>
+            </div>
+          </div>
+
           <div class="card" id="homePricingCard">
             <div class="row" style="margin-bottom:14px">
               <div>
@@ -439,28 +470,117 @@
           </div>
         </section>
 
-        <!-- 3. MANYCHAT-STYLE FLOW BUILDER -->
+        <!-- 3. MANYCHAT-STYLE FLOW BUILDER (CLEAN 2-STEP WIZARD) -->
         <section id="tab-builder" class="hidden">
-          <div id="flowTemplatesBar" class="card" style="margin-bottom:16px;background:var(--subtle)">
-            <div class="row" style="margin-bottom:8px">
-              <strong style="font-size:14px">⚡ 10 Inbuilt High-Converting Flow Templates (All Flow Types)</strong>
-              <span class="muted" style="font-size:12px">Click any template — auto-sets Trigger, Keywords, Follow-Gate &amp; DM in 1 second</span>
+          <!-- STEP A: CLEAN TEMPLATE GALLERY -->
+          <div id="builderStepPicker">
+            <div class="card" style="margin-bottom:16px;background:linear-gradient(135deg,#eef2ff,#fdf2f8);border-color:#c7d2fe">
+              <div class="row">
+                <div>
+                  <h2 style="margin:0 0 4px">Choose a Template or Start Blank</h2>
+                  <p class="muted" style="margin:0">Pick any ready-made flow below — it opens the editor pre-filled so you can go live in 30 seconds.</p>
+                </div>
+                <button class="btn" onclick="startBlankFlow()">✨ Start from Scratch →</button>
+              </div>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button class="btn-ghost" onclick="applyFlowTemplate('guide')">🎁 Free Reel Guide + Follow Gate</button>
-              <button class="btn-ghost" onclick="applyFlowTemplate('course')">💰 Course / Product Price</button>
-              <button class="btn-ghost" onclick="applyFlowTemplate('lead')">📧 Webinar + Email/WA Capture</button>
-              <button class="btn-ghost" onclick="applyFlowTemplate('ecom')">🛍️ E-Com Coupon DM</button>
-              <button class="btn-ghost" onclick="applyFlowTemplate('giveaway')">🎉 Giveaway Entry</button>
-              <button class="btn-ghost" onclick="applyFlowTemplate('affiliate')">🔗 Affiliate / Product Link</button>
-              <button class="btn-ghost" onclick="applyFlowTemplate('booking')">📞 DM Call Booking Bot</button>
-              <button class="btn-ghost" onclick="applyFlowTemplate('dmfaq')">🤖 Inbound DM FAQ Bot</button>
-              <button class="btn-ghost" onclick="applyFlowTemplate('storygift')">📖 Story Reply Reward</button>
-              <button class="btn-ghost" onclick="applyFlowTemplate('youtube')">🎥 Story → YouTube / Podcast</button>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px">
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <span class="pill live">💬 Comment</span>
+                  <h3 style="margin:8px 0 4px">🎁 Free Reel Guide + Follow Gate</h3>
+                  <p class="muted" style="margin:0 0 12px;font-size:13px">Ask viewers to comment "GUIDE", verify they follow you, then DM your PDF/link.</p>
+                </div>
+                <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('guide')">Use Template →</button>
+              </div>
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <span class="pill live">💬 Comment</span>
+                  <h3 style="margin:8px 0 4px">💰 Course / Product Price</h3>
+                  <p class="muted" style="margin:0 0 12px;font-size:13px">Reply to "PRICE" or "DETAILS" with your course link &amp; enrollment CTA.</p>
+                </div>
+                <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('course')">Use Template →</button>
+              </div>
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <span class="pill live">💬 Comment</span>
+                  <h3 style="margin:8px 0 4px">📧 Webinar + Email/WA Capture</h3>
+                  <p class="muted" style="margin:0 0 12px;font-size:13px">Send webinar link AND collect user Email or WhatsApp number in DM.</p>
+                </div>
+                <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('lead')">Use Template →</button>
+              </div>
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <span class="pill live">💬 Comment</span>
+                  <h3 style="margin:8px 0 4px">🛍️ E-Com Coupon DM</h3>
+                  <p class="muted" style="margin:0 0 12px;font-size:13px">Deliver a 20% OFF discount code &amp; direct checkout link on "SHOP".</p>
+                </div>
+                <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('ecom')">Use Template →</button>
+              </div>
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <span class="pill live">💬 Comment</span>
+                  <h3 style="margin:8px 0 4px">🎉 Giveaway Entry</h3>
+                  <p class="muted" style="margin:0 0 12px;font-size:13px">Confirm contest entry, enforce Follow-Gate &amp; capture winner contact.</p>
+                </div>
+                <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('giveaway')">Use Template →</button>
+              </div>
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <span class="pill live">💬 Comment</span>
+                  <h3 style="margin:8px 0 4px">🔗 Affiliate / Product Link</h3>
+                  <p class="muted" style="margin:0 0 12px;font-size:13px">Auto-DM Amazon, Flipkart, or Meesho outfit/product links from Reels.</p>
+                </div>
+                <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('affiliate')">Use Template →</button>
+              </div>
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <span class="pill">🤖 DM Bot</span>
+                  <h3 style="margin:8px 0 4px">📞 DM Call Booking Bot</h3>
+                  <p class="muted" style="margin:0 0 12px;font-size:13px">When someone DMs "BOOK" or "CALL", send your calendar &amp; capture phone.</p>
+                </div>
+                <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('booking')">Use Template →</button>
+              </div>
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <span class="pill">🤖 DM Bot</span>
+                  <h3 style="margin:8px 0 4px">🤖 Inbound DM FAQ Bot</h3>
+                  <p class="muted" style="margin:0 0 12px;font-size:13px">Instantly answer common DMs like "HELP", "PRICE", or "INFO" 24/7.</p>
+                </div>
+                <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('dmfaq')">Use Template →</button>
+              </div>
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <span class="pill">📖 Story</span>
+                  <h3 style="margin:8px 0 4px">📖 Story Reply Reward</h3>
+                  <p class="muted" style="margin:0 0 12px;font-size:13px">Reward anyone who replies to your Instagram Story with a Follow-Gate gift.</p>
+                </div>
+                <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('storygift')">Use Template →</button>
+              </div>
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <span class="pill">📖 Story</span>
+                  <h3 style="margin:8px 0 4px">🎥 Story → YouTube / Podcast</h3>
+                  <p class="muted" style="margin:0 0 12px;font-size:13px">Send your latest YouTube video or podcast episode link on Story reply.</p>
+                </div>
+                <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('youtube')">Use Template →</button>
+              </div>
             </div>
           </div>
 
-          <div class="grid-2">
+          <!-- STEP B: CLEAN FLOW EDITOR -->
+          <div id="builderStepEditor" class="hidden">
+            <div class="card" style="margin-bottom:16px;padding:12px 16px;background:var(--subtle)">
+              <div class="row">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                  <span id="builderTemplateBadge" class="pill live">✓ Custom Flow</span>
+                  <span class="muted" style="font-size:13px">Edit anything below, check the live phone preview, and click <b>Save &amp; Go Live</b>.</span>
+                </div>
+                <button class="btn-ghost" onclick="showBuilderPicker()">← Change Template</button>
+              </div>
+            </div>
+
+            <div class="grid-2">
             <div>
               <div class="card" style="margin-bottom:16px">
                 <div class="row" style="margin-bottom:10px">
@@ -526,20 +646,23 @@
                 </div>
                 <p id="uploadStatus" class="muted" style="margin:6px 0 0;font-size:12px"></p>
 
-                <div id="leadCaptureWrap" style="margin-top:12px;padding:10px;border:1px solid var(--border);border-radius:8px">
-                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0">
-                    <input type="checkbox" id="ruleLeadCapture" style="width:auto" />
-                    <span>📩 Collect Email / WhatsApp in DM (Lead Capture)</span>
-                  </label>
-                  <input id="ruleLeadPrompt" style="margin-top:8px" value="📩 Reply with your Email or WhatsApp number to receive free updates!" placeholder="Prompt asking for Email or WhatsApp..." />
-                </div>
-                <div id="webhookPushWrap" style="margin-top:10px">
-                  <label>🔗 Webhook / Pabbly / Zapier URL (Optional)</label>
-                  <input id="ruleWebhookUrl" placeholder="https://connect.pabbly.com/workflow/sendwebhookdata/..." />
-                </div>
+                <details style="margin-top:12px;border:1px solid var(--border);border-radius:8px;padding:10px">
+                  <summary style="cursor:pointer;font-weight:600;font-size:13px">⚙️ Advanced Options (Lead Capture &amp; Webhook Push)</summary>
+                  <div id="leadCaptureWrap" style="margin-top:10px;padding:10px;background:var(--subtle);border-radius:8px">
+                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0">
+                      <input type="checkbox" id="ruleLeadCapture" style="width:auto" />
+                      <span>📩 Collect Email / WhatsApp in DM (Lead Capture)</span>
+                    </label>
+                    <input id="ruleLeadPrompt" style="margin-top:8px" value="📩 Reply with your Email or WhatsApp number to receive free updates!" placeholder="Prompt asking for Email or WhatsApp..." />
+                  </div>
+                  <div id="webhookPushWrap" style="margin-top:10px">
+                    <label>🔗 Webhook / Pabbly / Zapier URL (Optional)</label>
+                    <input id="ruleWebhookUrl" placeholder="https://connect.pabbly.com/workflow/sendwebhookdata/..." />
+                  </div>
+                </details>
                 <div style="margin-top:18px;display:flex;gap:10px">
                   <button class="btn" onclick="createRule()">Save &amp; Go Live 🚀</button>
-                  <button class="btn-ghost" onclick="showTab('automations')">Cancel</button>
+                  <button class="btn-ghost" onclick="cancelRuleEdit()">Cancel</button>
                 </div>
               </div>
             </div>
@@ -551,6 +674,7 @@
                 <div class="phone" id="builderPhonePreview"></div>
               </div>
             </div>
+          </div>
           </div>
         </section>
 
@@ -898,7 +1022,15 @@
       else stopDemoLoop();
       if (name === 'admin') loadAdminOverview();
       if (name === 'help') loadMyTickets();
-      if (name === 'builder') { loadInstagramMedia(); updateBuilderPreview(); }
+      if (name === 'builder') {
+        if (!editingRuleId && state.settings?.features?.flowTemplates !== false) {
+          showBuilderPicker();
+        } else {
+          showBuilderEditor(editingRuleId ? 'Editing Existing Flow' : 'Custom Flow');
+        }
+        loadInstagramMedia();
+        updateBuilderPreview();
+      }
     }
 
     let pendingIgConnect = false;
@@ -1290,6 +1422,10 @@
       const file = input.files?.[0];
       if (!file) return;
       const statusEl = document.getElementById('uploadStatus');
+      if (file.size > 5 * 1024 * 1024) {
+        statusEl.textContent = 'File too large (max 5 MB). Please compress or paste an external link.';
+        return;
+      }
       statusEl.textContent = 'Uploading ' + file.name + '...';
       const reader = new FileReader();
       reader.onload = async () => {
@@ -1406,6 +1542,7 @@
       if (saveBtn) saveBtn.textContent = 'Update Flow ✓';
       updateBuilderPreview();
       showTab('builder');
+      showBuilderEditor('Editing: ' + (r.name || 'Flow'));
     }
 
     async function disconnectInstagram() {
@@ -1415,7 +1552,24 @@
       await loadState();
     }
 
+    function cancelRuleEdit() {
+      editingRuleId = null;
+      const saveBtn = document.querySelector('#tab-builder .btn[onclick="createRule()"]');
+      if (saveBtn) saveBtn.textContent = 'Save & Go Live 🚀';
+      showTab('automations');
+    }
+
     async function createRule() {
+      if (!currentUser) {
+        setAuthMode('register');
+        openAuthModal();
+        const errEl = document.getElementById('authError');
+        if (errEl) {
+          errEl.style.color = 'var(--primary)';
+          errEl.textContent = 'Create your free Flow account first to save your automation!';
+        }
+        return;
+      }
       const payload = {
         name: document.getElementById('ruleName').value,
         triggerType: selectedTriggerType,
@@ -1965,6 +2119,31 @@
       document.getElementById('ruleDm').value = t.dm;
       document.getElementById('ruleCtaLabel').value = t.cta;
       updateBuilderPreview();
+      showBuilderEditor('✓ Template Loaded: ' + t.name);
+    }
+
+    function showBuilderPicker() {
+      document.getElementById('builderStepPicker')?.classList.remove('hidden');
+      document.getElementById('builderStepEditor')?.classList.add('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function showBuilderEditor(label) {
+      document.getElementById('builderStepPicker')?.classList.add('hidden');
+      document.getElementById('builderStepEditor')?.classList.remove('hidden');
+      const badge = document.getElementById('builderTemplateBadge');
+      if (badge) badge.textContent = label || '✓ Custom Flow';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function startBlankFlow() {
+      editingRuleId = null;
+      setTriggerType('comment');
+      document.getElementById('ruleName').value = '';
+      document.getElementById('ruleKeywords').value = 'LINK, GUIDE';
+      document.getElementById('ruleLeadCapture').checked = false;
+      updateBuilderPreview();
+      showBuilderEditor('✨ Blank Custom Flow');
     }
 
     function copyReelCta(kw, btn) {
