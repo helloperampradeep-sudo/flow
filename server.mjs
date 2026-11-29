@@ -408,12 +408,23 @@ async function generateSalesBotReply({ apiKey, businessBrief, customerMessage, u
   // Smart brief-based human response when no Gemini API key is configured
   const lower = cleanMsg.toLowerCase();
   const lines = brief.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+  const msgWords = lower.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+  let bestLine = '';
+  let bestScore = 0;
+  for (const line of lines) {
+    const lLower = line.toLowerCase();
+    const score = msgWords.reduce((acc, w) => acc + (lLower.includes(w) ? 1 : 0), 0);
+    if (score > bestScore) { bestScore = score; bestLine = line; }
+  }
   const priceLine = lines.find((l) => /price|cost|fee|₹|\$|plan|offer/i.test(l));
   if (/price|cost|kitna|fee|rate|charge|plan/i.test(lower) && priceLine) {
     return `Hey ${username}! 👋 Great question — ${priceLine}. Share your WhatsApp number or Email and I'll send full details & help you get started!`;
   }
-  const summary = lines.slice(0, 2).join(' • ');
-  return `Hey ${username}! 👋 Thanks for reaching out! ${summary}. Feel free to ask any question or drop your WhatsApp/Email so our team can assist you right away!`;
+  if (bestLine && bestScore > 0) {
+    return `Hey ${username}! 👋 ${bestLine}${priceLine && bestLine !== priceLine ? ' • ' + priceLine : ''}. Drop your WhatsApp number or Email so we can help you get started right away!`;
+  }
+  const summary = lines.slice(0, 3).join(' • ');
+  return `Hey ${username}! 👋 Thanks for reaching out! ${summary}. Feel free to ask anything or drop your WhatsApp/Email so our team can assist you right away!`;
 }
 
 async function processAutomation(db, { username, commentText, isFollower, ruleId, commentId, senderId, mediaId, targetUserId, targetAccount, triggerType = 'comment', isSimulation = false }) {
@@ -1784,6 +1795,7 @@ const server = http.createServer(async (req, res) => {
         commentText: String(body.commentText || ''),
         isFollower: Boolean(body.isFollower),
         ruleId: body.ruleId || undefined,
+        triggerType: ['comment', 'dm', 'story'].includes(body.triggerType) ? body.triggerType : 'comment',
         targetUserId: user?.id || undefined,
         isSimulation: true
       });

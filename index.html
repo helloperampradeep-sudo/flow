@@ -738,6 +738,12 @@
             <div class="card">
               <h2>Test Your Automation</h2>
               <p class="muted">Simulate a viewer commenting on your Reel to test your Follow-Gate &amp; DM reply.</p>
+              <label>Test Channel</label>
+              <select id="simTriggerType">
+                <option value="comment">💬 Post / Reel Comment</option>
+                <option value="dm">🤖 Inbound DM / AI Sales Bot</option>
+                <option value="story">📖 Story Reply</option>
+              </select>
               <label>Instagram Username</label>
               <input id="simUser" value="@rohan_99" />
               <label>Comment Text</label>
@@ -1723,9 +1729,10 @@
       const username = document.getElementById('simUser').value;
       const commentText = document.getElementById('simComment').value;
       const isFollower = document.getElementById('simFollower').checked;
+      const triggerType = document.getElementById('simTriggerType')?.value || 'comment';
       const res = await fetch('/api/simulate', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, commentText, isFollower })
+        body: JSON.stringify({ username, commentText, isFollower, triggerType })
       });
       const data = await res.json();
       const phone = document.getElementById('phonePreview');
