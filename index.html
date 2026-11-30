@@ -533,13 +533,13 @@
       <div class="site-hero">
         <div>
           <span class="site-eyebrow">Official Meta Graph API &bull; Built by HanCreative</span>
-          <h1>Turn every Reel comment into a DM, follower, and sale.</h1>
-          <p class="site-hero-sub">Stop replying &ldquo;check link in bio&rdquo; by hand. When someone comments on your Reel or replies to a Story, Flow sends the exact link to their DMs in seconds, asks non-followers to follow first, and tracks every click.</p>
+          <h1>Turn Reel comments into followers and DMs that close.</h1>
+          <p class="site-hero-sub">Auto-reply to comments in 2 seconds, verify follows with Follow-Gate, launch your Mini Creator Website, and let Smart Closer convert DMs into sales 24/7.</p>
           <div class="site-hero-actions">
             <button class="btn site-btn-lg" onclick="openAuthAs('register')">Start 14-Day Free Trial</button>
-            <a href="#sitePricing" class="btn-ghost site-btn-lg" style="text-decoration:none">See Pricing (From &#8377;0)</a>
+            <a href="#sitePricing" class="btn-ghost site-btn-lg" style="text-decoration:none">View Pricing</a>
           </div>
-          <p class="muted" style="font-size:13px;margin:14px 0 0">No credit card required &bull; 100 free DMs/month forever &bull; UPI, Cards &amp; NetBanking</p>
+          <p class="muted" style="font-size:13px;margin:14px 0 0">No card required &bull; 100 free DMs/mo &bull; UPI, Cards &amp; NetBanking</p>
         </div>
 
         <!-- INTERACTIVE HERO DEMO -->
@@ -562,10 +562,10 @@
       </div>
 
       <div class="site-trust-row">
-        <div class="site-trust-item"><b>Meta API Verified</b><span>Connect via official Facebook OAuth. Never share your password.</span></div>
-        <div class="site-trust-item"><b>Mobile + Laptop Follow-Gate</b><span>Works on mobile buttons AND laptop web with quick FOLLOWED check.</span></div>
-        <div class="site-trust-item"><b>Mini Creator Website</b><span>Launch your own /u/handle storefront &amp; lead form in 2 minutes.</span></div>
-        <div class="site-trust-item"><b>Flat INR Pricing</b><span>No USD FX markups or sudden contact-tier price jumps.</span></div>
+        <div class="site-trust-item"><b>Meta API Verified</b><span>Official Facebook OAuth. Zero password risk.</span></div>
+        <div class="site-trust-item"><b>Mobile + Laptop Follow-Gate</b><span>Quick buttons on mobile + FOLLOWED check on web.</span></div>
+        <div class="site-trust-item"><b>Mini Creator Website</b><span>Your own /u/handle storefront &amp; lead form.</span></div>
+        <div class="site-trust-item"><b>Smart Closer AI</b><span>Website-trained DM salesperson with chat memory.</span></div>
       </div>
     </section>
 
@@ -722,7 +722,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr><td>Pricing Currency</td><td class="flow-col">Flat INR (&#8377;0 Free, &#8377;699/mo Pro)</td><td>USD ($15–$45+/mo + FX fees)</td></tr>
+              <tr><td>Pricing Currency</td><td class="flow-col">Flat INR (&#8377;0 Free, &#8377;399 Creator, &#8377;799 Pro)</td><td>USD ($15–$45+/mo + FX fees)</td></tr>
               <tr><td>Payment Methods</td><td class="flow-col">UPI, RuPay, Indian Cards, NetBanking</td><td>International Credit Card required</td></tr>
               <tr><td>Follow-Gate (Mobile + Laptop)</td><td class="flow-col">&#10003; Buttons + FOLLOWED text support</td><td>Mobile buttons only</td></tr>
               <tr><td>Mini Creator Website (/u/you)</td><td class="flow-col">&#10003; Included Free (4 Themes)</td><td>Separate paid tool needed</td></tr>
@@ -747,47 +747,61 @@
             <button class="seg-btn" id="pubBillAnnualBtn" onclick="setBillingCycle('annual')">Annual (2 Months Free)</button>
           </div>
         </div>
-        <div class="price-grid">
+        <div class="price-grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
           <div class="price-card">
             <div>
-              <div class="row"><h3 style="margin:0;font-size:18px">Free Starter</h3><span class="pill">Forever Free</span></div>
+              <div class="row"><h3 style="margin:0;font-size:18px">Free</h3><span class="pill">Starter</span></div>
               <div class="price-num">&#8377;0<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
-              <p class="muted" style="margin:0 0 8px;font-size:13px">Test Comment-to-DM automation</p>
+              <p class="muted" style="margin:0 0 8px;font-size:13px">Test Comment-to-DM speed</p>
               <ul class="price-list">
                 <li><span class="price-chk">&#10003;</span><span>100 automated DMs / month</span></li>
-                <li><span class="price-chk">&#10003;</span><span>Up to 2 active flows</span></li>
+                <li><span class="price-chk">&#10003;</span><span>1 active Comment-to-DM flow</span></li>
                 <li><span class="price-chk">&#10003;</span><span>Official Meta API connection</span></li>
-                <li><span class="price-chk">&#10003;</span><span>Mini Creator Website (/u/you)</span></li>
               </ul>
             </div>
             <button class="btn-ghost" style="margin-top:22px;width:100%;padding:11px" onclick="openAuthAs('register')">Start Free</button>
           </div>
 
-          <div class="price-card featured">
+          <div class="price-card">
             <div>
-              <div class="row"><h3 style="margin:0;font-size:18px;color:var(--primary)">Creator Pro</h3><span class="pill live">Most Popular</span></div>
-              <div class="price-num" id="pubProPrice"><span class="price-strike">&#8377;1,199</span>&#8377;699<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
-              <p class="muted" style="margin:0 0 8px;font-size:13px">Unlimited DMs, Follow-Gate &amp; Lead Capture</p>
+              <div class="row"><h3 style="margin:0;font-size:18px">Creator</h3><span class="pill">Growth</span></div>
+              <div class="price-num" id="pubCreatorPrice"><span class="price-strike">&#8377;699</span>&#8377;399<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
+              <p class="muted" style="margin:0 0 8px;font-size:13px">Unlimited DMs + Mini Website</p>
               <ul class="price-list">
-                <li><span class="price-chk">&#10003;</span><span><b>Unlimited</b> Comment, Story &amp; DM triggers</span></li>
-                <li><span class="price-chk">&#10003;</span><span>Follow-Gate to grow real followers</span></li>
-                <li><span class="price-chk">&#10003;</span><span>Email &amp; WhatsApp Lead Capture + CSV</span></li>
-                <li><span class="price-chk">&#10003;</span><span>14-Day Free Trial for new IG accounts</span></li>
+                <li><span class="price-chk">&#10003;</span><span><b>Unlimited</b> Comment, Story &amp; DM flows</span></li>
+                <li><span class="price-chk">&#10003;</span><span>Follow-Gate follower growth</span></li>
+                <li><span class="price-chk">&#10003;</span><span><b>Mini Creator Website (/u/you)</b></span></li>
+                <li><span class="price-chk">&#10003;</span><span>Email &amp; WhatsApp Lead Capture</span></li>
               </ul>
             </div>
-            <button class="btn" style="margin-top:22px;width:100%;justify-content:center;padding:12px" onclick="openAuthAs('register')">Start 14-Day Pro Trial</button>
+            <button class="btn-ghost" style="margin-top:22px;width:100%;padding:11px" onclick="openAuthAs('register')">Start Creator Plan</button>
+          </div>
+
+          <div class="price-card featured">
+            <div>
+              <div class="row"><h3 style="margin:0;font-size:18px;color:var(--primary)">Pro + Smart Closer</h3><span class="pill live">Best Seller</span></div>
+              <div class="price-num" id="pubProPrice"><span class="price-strike">&#8377;1,299</span>&#8377;799<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
+              <p class="muted" style="margin:0 0 8px;font-size:13px">AI Salesperson trained on your site</p>
+              <ul class="price-list">
+                <li><span class="price-chk">&#10003;</span><span>Everything in Creator</span></li>
+                <li><span class="price-chk">&#10003;</span><span><b>Smart Closer AI Salesperson</b></span></li>
+                <li><span class="price-chk">&#10003;</span><span>1-Click Website URL Training</span></li>
+                <li><span class="price-chk">&#10003;</span><span>Customer Chat Memory &amp; Intent</span></li>
+              </ul>
+            </div>
+            <button class="btn" style="margin-top:22px;width:100%;justify-content:center;padding:12px" onclick="openAuthAs('register')">Start 14-Day Trial</button>
           </div>
 
           <div class="price-card">
             <div>
-              <div class="row"><h3 style="margin:0;font-size:18px">Agency</h3><span class="pill">Teams &amp; Brands</span></div>
-              <div class="price-num" id="pubAgencyPrice"><span class="price-strike">&#8377;2,999</span>&#8377;2,499<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
-              <p class="muted" style="margin:0 0 8px;font-size:13px">For agencies &amp; high-volume brands</p>
+              <div class="row"><h3 style="margin:0;font-size:18px">Agency</h3><span class="pill">5 Accounts</span></div>
+              <div class="price-num" id="pubAgencyPrice"><span class="price-strike">&#8377;3,999</span>&#8377;2,499<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
+              <p class="muted" style="margin:0 0 8px;font-size:13px">For agencies &amp; multi-brand teams</p>
               <ul class="price-list">
-                <li><span class="price-chk">&#10003;</span><span>Everything in Creator Pro</span></li>
-                <li><span class="price-chk">&#10003;</span><span>Multi-account management</span></li>
-                <li><span class="price-chk">&#10003;</span><span>AI Reply &amp; Sales Closer Assistant</span></li>
-                <li><span class="price-chk">&#10003;</span><span>Priority WhatsApp &amp; Email Support</span></li>
+                <li><span class="price-chk">&#10003;</span><span><b>Up to 5 Instagram Accounts</b></span></li>
+                <li><span class="price-chk">&#10003;</span><span>Unlimited Smart Closer AI</span></li>
+                <li><span class="price-chk">&#10003;</span><span>Webhook / Pabbly / CSV Import</span></li>
+                <li><span class="price-chk">&#10003;</span><span>Priority Support</span></li>
               </ul>
             </div>
             <button class="btn-ghost" style="margin-top:22px;width:100%;padding:11px" onclick="openAuthAs('register')">Get Agency Plan</button>
@@ -1310,8 +1324,48 @@
                 <div id="dmInfoBox" class="hidden" style="margin-top:10px;padding:10px 12px;background:var(--subtle);border-radius:10px;font-size:13px">
                   <b>Inbound DM Auto-Reply:</b> Triggers on incoming DMs matching your keywords (<code>*</code> catches all DMs).
                 </div>
-                <div id="businessBriefWrap" class="hidden">
-                  <input type="hidden" id="ruleBusinessBrief" value="" />
+                <div id="businessBriefWrap" style="margin-top:14px;padding:14px;background:var(--subtle);border:1px solid var(--border);border-radius:12px">
+                  <div class="row" style="margin-bottom:8px">
+                    <b style="font-size:14px">Smart Closer AI Salesperson <span class="pill live" style="font-size:10px;margin-left:6px">Pro &amp; Agency</span></b>
+                    <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;font-size:12.5px">
+                      <input type="checkbox" id="smartCloserToggle" style="width:auto" onchange="toggleSmartCloserPanel()" /> Enable AI Sales Chat
+                    </label>
+                  </div>
+                  <p class="muted" style="margin:0 0 10px;font-size:12px">Answer these quick questions or scan your website so Smart Closer chats like a real salesperson and remembers past DMs.</p>
+                  <div id="smartCloserFields" class="hidden">
+                    <label>1. Your Website URL (Optional — 1-Click Auto-Train)</label>
+                    <div style="display:flex;gap:8px;margin-bottom:10px">
+                      <input id="scWebsiteUrl" placeholder="https://yourwebsite.com" />
+                      <button type="button" class="btn-ghost" style="white-space:nowrap" onclick="scanSmartCloserSite()">Scan Website</button>
+                    </div>
+                    <div id="scScanStatus" class="muted" style="font-size:11.5px;margin-bottom:8px"></div>
+                    <label>2. Business Name &amp; What You Sell</label>
+                    <input id="scBusinessOffer" placeholder="e.g. HanCreative — Instagram growth &amp; SaaS automation" oninput="syncSmartCloserBrief()" />
+                    <label>3. Target Customer &amp; Business Motto (Who do you help &amp; why?)</label>
+                    <input id="scMotto" placeholder="e.g. Help Indian coaches double leads without manual DMs" oninput="syncSmartCloserBrief()" />
+                    <label>4. Pricing / Offer &amp; Key FAQs</label>
+                    <input id="scPricing" placeholder="e.g. Creator ₹399/mo, Pro ₹799/mo, 14-day free trial" oninput="syncSmartCloserBrief()" />
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                      <div>
+                        <label>5. Closing Goal</label>
+                        <select id="scGoal" onchange="syncSmartCloserBrief()">
+                          <option value="Book a 1:1 call or collect WhatsApp number">Book Call / Get WhatsApp</option>
+                          <option value="Send payment/checkout link and close the order">Close Order / Payment Link</option>
+                          <option value="Collect Email &amp; WhatsApp lead">Capture Email &amp; WhatsApp</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label>6. Tone &amp; Language</label>
+                        <select id="scTone" onchange="syncSmartCloserBrief()">
+                          <option value="Warm, friendly, natural human">Warm &amp; Friendly</option>
+                          <option value="Consultative, crisp &amp; professional">Professional</option>
+                          <option value="Casual Indian English / Hinglish">Friendly Hinglish</option>
+                        </select>
+                      </div>
+                    </div>
+                    <label>Full AI Sales Brief (Auto-built — you can also edit directly)</label>
+                    <textarea id="ruleBusinessBrief" rows="4" placeholder="Smart Closer brief will appear here..."></textarea>
+                  </div>
                 </div>
               </div>
 
@@ -1522,35 +1576,47 @@
               </div>
             </div>
 
-            <!-- 3-BLOCK MANYCHAT-STYLE PRICING GRID -->
-            <div class="price-grid">
+            <!-- 4-TIER OPTION B PRICING GRID -->
+            <div class="price-grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">
               <div class="price-card">
                 <div>
                   <div class="row"><strong style="font-size:18px">Free</strong><span class="pill">Starter</span></div>
-                  <div class="muted" style="font-size:13px;margin-top:4px">Start automating for free</div>
+                  <div class="muted" style="font-size:13px;margin-top:4px">Test Comment-to-DM speed</div>
                   <div class="price-num">₹0<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
                   <ul class="price-list">
                     <li><span class="price-chk">✓</span><span>Up to 100 DMs / month</span></li>
-                    <li><span class="price-chk">✓</span><span>14-Day Free Pro Trial on IG Connect</span></li>
-                    <li><span class="price-chk">✓</span><span>Core Comment-to-DM</span></li>
-                    <li><span class="price-chk">✓</span><span>Free Mini Creator Website</span></li>
+                    <li><span class="price-chk">✓</span><span>1 active Comment-to-DM flow</span></li>
+                    <li><span class="price-chk">✓</span><span>Official Meta API connection</span></li>
                   </ul>
                 </div>
-                <button class="btn-ghost" style="margin-top:22px;width:100%;padding:11px" onclick="handleFreePlanClick()">Start for Free</button>
+                <button class="btn-ghost" style="margin-top:22px;width:100%;padding:11px" onclick="handleFreePlanClick()">Current / Start Free</button>
+              </div>
+
+              <div class="price-card">
+                <div>
+                  <div class="row"><strong style="font-size:18px">Creator</strong><span class="pill">Growth</span></div>
+                  <div class="muted" style="font-size:13px;margin-top:4px">Unlimited DMs + Mini Website</div>
+                  <div id="planCreatorTitle" class="price-num"><span class="price-strike">₹699</span>₹399<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
+                  <ul class="price-list">
+                    <li><span class="price-chk">✓</span><span>Unlimited Comment, Story &amp; DM flows</span></li>
+                    <li><span class="price-chk">✓</span><span>Follow-Gate Follower Growth</span></li>
+                    <li><span class="price-chk">✓</span><span><b>Mini Creator Website (/u/you)</b></span></li>
+                    <li><span class="price-chk">✓</span><span>Lead Capture &amp; Auto Follow-Up</span></li>
+                  </ul>
+                </div>
+                <button class="btn-ghost" style="margin-top:22px;width:100%;padding:11px" onclick="startCheckout('creator')">Upgrade to Creator</button>
               </div>
 
               <div class="price-card featured">
                 <div>
-                  <div class="row"><strong style="font-size:18px;color:var(--primary)">Creator Pro</strong><span class="pill live">Most Popular</span></div>
-                  <div class="muted" style="font-size:13px;margin-top:4px">Unlimited DMs for growing creators</div>
-                  <div id="planProTitle" class="price-num"><span class="price-strike">₹1,199</span>₹699<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
+                  <div class="row"><strong style="font-size:18px;color:var(--primary)">Pro + Smart Closer</strong><span class="pill live">Best Seller</span></div>
+                  <div class="muted" style="font-size:13px;margin-top:4px">AI Salesperson trained on your site</div>
+                  <div id="planProTitle" class="price-num"><span class="price-strike">₹1,299</span>₹799<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
                   <ul class="price-list">
-                    <li><span class="price-chk">✓</span><span>1 Instagram Account</span></li>
-                    <li><span class="price-chk">✓</span><span>Unlimited Comment &amp; DM Triggers</span></li>
-                    <li><span class="price-chk">✓</span><span>Follow-Gate Follower Growth</span></li>
-                    <li><span class="price-chk">✓</span><span>PDF Hosting &amp; Lead Capture</span></li>
-                    <li><span class="price-chk">✓</span><span>Auto Follow-Up Reminders</span></li>
-                    <li><span class="price-chk">✓</span><span>No Flow Watermark</span></li>
+                    <li><span class="price-chk">✓</span><span>Everything in Creator</span></li>
+                    <li><span class="price-chk">✓</span><span><b>Smart Closer AI Salesperson</b></span></li>
+                    <li><span class="price-chk">✓</span><span>1-Click Website URL Training</span></li>
+                    <li><span class="price-chk">✓</span><span>Customer Chat Memory &amp; Intent</span></li>
                   </ul>
                 </div>
                 <button class="btn" style="margin-top:22px;width:100%;justify-content:center;padding:12px" onclick="startCheckout('pro')">Upgrade to Pro</button>
@@ -1558,15 +1624,13 @@
 
               <div class="price-card">
                 <div>
-                  <div class="row"><strong style="font-size:18px">Agency</strong><span class="pill">Best Value</span></div>
-                  <div class="muted" style="font-size:13px;margin-top:4px">Manage multiple client accounts</div>
-                  <div id="planAgencyTitle" class="price-num"><span class="price-strike">₹2,999</span>₹2,499<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
+                  <div class="row"><strong style="font-size:18px">Agency</strong><span class="pill">5 Accounts</span></div>
+                  <div class="muted" style="font-size:13px;margin-top:4px">Manage 5 client accounts</div>
+                  <div id="planAgencyTitle" class="price-num"><span class="price-strike">₹3,999</span>₹2,499<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
                   <ul class="price-list">
-                    <li><span class="price-chk">✓</span><span>Up to 5 Instagram Accounts</span></li>
-                    <li><span class="price-chk">✓</span><span>Everything in Creator Pro</span></li>
-                    <li><span class="price-chk">✓</span><span>Inbound DM &amp; Story Bots</span></li>
-                    <li><span class="price-chk">✓</span><span>Webhook / Pabbly / Zapier Push</span></li>
-                    <li><span class="price-chk">✓</span><span>Bulk CSV Flow Importer</span></li>
+                    <li><span class="price-chk">✓</span><span><b>Up to 5 Instagram Accounts</b></span></li>
+                    <li><span class="price-chk">✓</span><span>Unlimited Smart Closer AI</span></li>
+                    <li><span class="price-chk">✓</span><span>Webhook / Pabbly / CSV Import</span></li>
                     <li><span class="price-chk">✓</span><span>Priority Support</span></li>
                   </ul>
                 </div>
@@ -1950,22 +2014,25 @@
       document.getElementById('billAnnualBtn')?.classList.toggle('active', billingCycle === 'annual');
       document.getElementById('pubBillMonthlyBtn')?.classList.toggle('active', billingCycle === 'monthly');
       document.getElementById('pubBillAnnualBtn')?.classList.toggle('active', billingCycle === 'annual');
-      const proP = Number(state.settings?.proPriceInr || 699);
+      const crP = Number(state.settings?.creatorPriceInr || 399);
+      const proP = Number(state.settings?.proPriceInr || 799);
       const agP = Number(state.settings?.agencyPriceInr || 2499);
+      const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
+      const crHtml = billingCycle === 'annual'
+        ? `<span class="price-strike">₹${fmt(crP * 12)}</span>₹${fmt(crP * 10)}<span class="muted" style="font-size:14px;font-weight:600">/yr</span>`
+        : `<span class="price-strike">₹${fmt(state.settings?.creatorStrikeInr || 699)}</span>₹${fmt(crP)}<span class="muted" style="font-size:14px;font-weight:600">/mo</span>`;
       const proHtml = billingCycle === 'annual'
-        ? `<span class="price-strike">₹${proP * 12}</span>₹${proP * 10}<span class="muted" style="font-size:14px;font-weight:600">/yr</span>`
-        : `<span class="price-strike">₹${state.settings?.proStrikeInr || 1199}</span>₹${proP}<span class="muted" style="font-size:14px;font-weight:600">/mo</span>`;
+        ? `<span class="price-strike">₹${fmt(proP * 12)}</span>₹${fmt(proP * 10)}<span class="muted" style="font-size:14px;font-weight:600">/yr</span>`
+        : `<span class="price-strike">₹${fmt(state.settings?.proStrikeInr || 1299)}</span>₹${fmt(proP)}<span class="muted" style="font-size:14px;font-weight:600">/mo</span>`;
       const agHtml = billingCycle === 'annual'
-        ? `<span class="price-strike">₹${agP * 12}</span>₹${agP * 10}<span class="muted" style="font-size:14px;font-weight:600">/yr</span>`
-        : `<span class="price-strike">₹${state.settings?.agencyStrikeInr || 2999}</span>₹${agP}<span class="muted" style="font-size:14px;font-weight:600">/mo</span>`;
-      const proTitle = document.getElementById('planProTitle');
-      const agTitle = document.getElementById('planAgencyTitle');
-      if (proTitle) proTitle.innerHTML = proHtml;
-      if (agTitle) agTitle.innerHTML = agHtml;
-      const pubPro = document.getElementById('pubProPrice');
-      const pubAg = document.getElementById('pubAgencyPrice');
-      if (pubPro) pubPro.innerHTML = proHtml;
-      if (pubAg) pubAg.innerHTML = agHtml;
+        ? `<span class="price-strike">₹${fmt(agP * 12)}</span>₹${fmt(agP * 10)}<span class="muted" style="font-size:14px;font-weight:600">/yr</span>`
+        : `<span class="price-strike">₹${fmt(state.settings?.agencyStrikeInr || 3999)}</span>₹${fmt(agP)}<span class="muted" style="font-size:14px;font-weight:600">/mo</span>`;
+      if (document.getElementById('planCreatorTitle')) document.getElementById('planCreatorTitle').innerHTML = crHtml;
+      if (document.getElementById('planProTitle')) document.getElementById('planProTitle').innerHTML = proHtml;
+      if (document.getElementById('planAgencyTitle')) document.getElementById('planAgencyTitle').innerHTML = agHtml;
+      if (document.getElementById('pubCreatorPrice')) document.getElementById('pubCreatorPrice').innerHTML = crHtml;
+      if (document.getElementById('pubProPrice')) document.getElementById('pubProPrice').innerHTML = proHtml;
+      if (document.getElementById('pubAgencyPrice')) document.getElementById('pubAgencyPrice').innerHTML = agHtml;
     }
 
     async function importFlowsCsv(input) {
@@ -2228,7 +2295,9 @@
           products
         })
       });
-      statusEl.textContent = res.ok ? 'Mini Website Saved ✓' : 'Sign in first to save.';
+      const bioData = await res.json().catch(() => ({}));
+      statusEl.style.color = res.ok ? 'var(--green)' : 'var(--danger)';
+      statusEl.textContent = res.ok ? 'Mini Website Saved ✓' : (bioData.error || 'Sign in first to save.');
     }
 
     async function loadMe() {
@@ -3458,6 +3527,61 @@
         }
       } catch {
         if (status) { status.style.color = 'var(--danger)'; status.textContent = 'Network error. Please email flow@hancreative.in.'; }
+      }
+    }
+
+    // --- SMART CLOSER QUESTIONNAIRE & WEBSITE SCANNER ---
+    function toggleSmartCloserPanel() {
+      const on = document.getElementById('smartCloserToggle')?.checked;
+      document.getElementById('smartCloserFields')?.classList.toggle('hidden', !on);
+      if (!on && document.getElementById('ruleBusinessBrief')) {
+        document.getElementById('ruleBusinessBrief').value = '';
+      }
+    }
+
+    function syncSmartCloserBrief() {
+      const offer = document.getElementById('scBusinessOffer')?.value.trim();
+      const motto = document.getElementById('scMotto')?.value.trim();
+      const pricing = document.getElementById('scPricing')?.value.trim();
+      const goal = document.getElementById('scGoal')?.value || '';
+      const tone = document.getElementById('scTone')?.value || '';
+      const briefEl = document.getElementById('ruleBusinessBrief');
+      if (!briefEl) return;
+      const existingExtra = briefEl.dataset.scannedText || '';
+      const parts = [
+        offer ? `Business & Offer: ${offer}` : '',
+        motto ? `Business Motto & Target Audience: ${motto}` : '',
+        pricing ? `Pricing & FAQs: ${pricing}` : '',
+        goal ? `Closing Goal: ${goal}` : '',
+        tone ? `Tone: ${tone}` : '',
+        existingExtra ? `Website Knowledge:\n${existingExtra}` : ''
+      ].filter(Boolean);
+      briefEl.value = parts.join('\n');
+    }
+
+    async function scanSmartCloserSite() {
+      const url = document.getElementById('scWebsiteUrl')?.value.trim();
+      const st = document.getElementById('scScanStatus');
+      if (!url) { if (st) st.textContent = 'Enter a website URL first.'; return; }
+      if (st) st.textContent = 'Scanning website...';
+      try {
+        const res = await fetch('/api/ai/fetch-website', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (st) st.textContent = data.error || 'Could not scan URL.';
+          return;
+        }
+        const briefEl = document.getElementById('ruleBusinessBrief');
+        if (briefEl) {
+          briefEl.dataset.scannedText = data.summary || '';
+          syncSmartCloserBrief();
+        }
+        if (st) st.textContent = `Scanned "${data.title}" cleanly ✓`;
+      } catch {
+        if (st) st.textContent = 'Network error scanning website.';
       }
     }
 

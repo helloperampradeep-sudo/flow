@@ -31,7 +31,8 @@ function hashPassword(pw) {
 const PLAN_PRICES = {
   free: 0,
   owner_free: 0,
-  pro: 699,
+  creator: 399,
+  pro: 799,
   agency: 2499
 };
 
@@ -78,13 +79,15 @@ const DEFAULT_DB = {
     igBusinessAccountId: '',
     igUsername: '',
     mode: 'simulation',
-    planPriceInr: 699,
+    planPriceInr: 399,
     heroTitle: 'Turn Instagram Comments into Instant DMs & Followers',
     heroSubtitle: 'Connect your Instagram once. Automatically reply to Reel comments, verify followers with Follow-Gate, and send your link 24/7.',
-    proPriceInr: 699,
-    proStrikeInr: 1199,
+    creatorPriceInr: 399,
+    creatorStrikeInr: 699,
+    proPriceInr: 799,
+    proStrikeInr: 1299,
     agencyPriceInr: 2499,
-    agencyStrikeInr: 2999,
+    agencyStrikeInr: 3999,
     supportEmail: 'flow@hancreative.in',
     announcementBanner: '',
     demoVideoUrl: '',
@@ -143,6 +146,15 @@ async function initDb() {
           features: { ...DEFAULT_DB.settings.features, ...(dbCache.settings?.features || {}) },
           uiTexts: { ...(dbCache.settings?.uiTexts || {}) }
         };
+        if (!dbCache.settings.optionBPriced) {
+          dbCache.settings.creatorPriceInr = 399;
+          dbCache.settings.creatorStrikeInr = 699;
+          dbCache.settings.proPriceInr = 799;
+          dbCache.settings.proStrikeInr = 1299;
+          dbCache.settings.agencyPriceInr = 2499;
+          dbCache.settings.agencyStrikeInr = 3999;
+          dbCache.settings.optionBPriced = true;
+        }
         if (!Array.isArray(dbCache.users) || !dbCache.users.length) {
           dbCache.users = structuredClone(DEFAULT_DB.users);
         }
@@ -459,14 +471,17 @@ function grantIgTrialIfEligible(db, user, igAccountId) {
   return true;
 }
 
-async function generateSalesBotReply({ apiKey, businessBrief, customerMessage, username, fallbackReply }) {
+async function generateSalesBotReply({ apiKey, businessBrief, customerMessage, username, history = [], fallbackReply }) {
   const cleanMsg = String(customerMessage || '').trim();
   const brief = String(businessBrief || '').trim();
   if (!brief) return fallbackReply;
+  const historyText = Array.isArray(history) && history.length
+    ? history.slice(-6).map((h) => `${h.role === 'customer' ? username : 'You'}: ${h.text}`).join('\n')
+    : '';
   const key = apiKey || process.env.GEMINI_API_KEY || '';
   if (key) {
     try {
-      const prompt = `You are a friendly, natural human sales assistant on Instagram DM representing this business:\n${brief}\n\nCustomer (${username}) just messaged: "${cleanMsg}"\n\nReply warmly in 2-3 short sentences like a real human (no markdown, no robotic phrasing). Answer their question using the business brief, build trust, and gently ask for their WhatsApp number or Email (or invite them to tap the button below) to proceed.`;
+      const prompt = `You are a sharp, warm human sales closer on Instagram DM representing this business:\n${brief}\n\n${historyText ? `Previous conversation with ${username}:\n${historyText}\n\n` : ''}${username} just replied: "${cleanMsg}"\n\nInstructions:\n- Reply in 2-3 natural, human sentences (no markdown, no bullet lists, never repeat what you already said in previous turns).\n- Remember context from earlier messages, answer their exact question or objection using the business info & motto, build trust, and guide them toward the closing goal (book call, share WhatsApp/Email, or open link).`;
       const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -477,7 +492,7 @@ async function generateSalesBotReply({ apiKey, businessBrief, customerMessage, u
       if (aiText) return aiText;
     } catch {}
   }
-  // Smart brief-based human response when no Gemini API key is configured
+  // Smart brief-based human response with memory awareness when no Gemini API key is configured
   const lower = cleanMsg.toLowerCase();
   const lines = brief.split(/\n+/).map((s) => s.trim()).filter(Boolean);
   const msgWords = lower.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
@@ -489,14 +504,21 @@ async function generateSalesBotReply({ apiKey, businessBrief, customerMessage, u
     if (score > bestScore) { bestScore = score; bestLine = line; }
   }
   const priceLine = lines.find((l) => /price|cost|fee|₹|\$|plan|offer/i.test(l));
+  const goalLine = lines.find((l) => /goal|book|link|whatsapp|call/i.test(l));
+  const isReturning = history.length > 0;
   if (/price|cost|kitna|fee|rate|charge|plan/i.test(lower) && priceLine) {
-    return `Hey ${username}! 👋 Great question — ${priceLine}. Share your WhatsApp number or Email and I'll send full details & help you get started!`;
+    return `${isReturning ? 'Good question' : `Hey ${username}! 👋`} — ${priceLine}. Want me to share the quick link or should our team connect on WhatsApp?`;
+  }
+  if (/how|work|detail|tell|more|what|service|product/i.test(lower) && bestLine) {
+    return `${isReturning ? '' : `Hey ${username}! 👋 `}${bestLine}${goalLine ? ' ' + goalLine.replace(/^Closing Goal:\s*/i, '') : ''}. Drop your WhatsApp or tap below if you'd like to get started!`.trim();
   }
   if (bestLine && bestScore > 0) {
-    return `Hey ${username}! 👋 ${bestLine}${priceLine && bestLine !== priceLine ? ' • ' + priceLine : ''}. Drop your WhatsApp number or Email so we can help you get started right away!`;
+    return `${isReturning ? '' : `Hey ${username}! 👋 `}${bestLine}${priceLine && bestLine !== priceLine ? ' • ' + priceLine : ''}. Share your WhatsApp or Email and we'll help you right away!`.trim();
   }
-  const summary = lines.slice(0, 3).join(' • ');
-  return `Hey ${username}! 👋 Thanks for reaching out! ${summary}. Feel free to ask anything or drop your WhatsApp/Email so our team can assist you right away!`;
+  const summary = lines.slice(0, 2).join(' • ');
+  return isReturning
+    ? `Got it ${username}! Based on what you're looking for (${summary}), would you like to book a quick call or share your WhatsApp so we can set this up for you?`
+    : `Hey ${username}! 👋 Thanks for reaching out! ${summary}. Tell me what you're looking for or drop your WhatsApp/Email so we can help!`;
 }
 
 async function processAutomation(db, { username, commentText, isFollower, ruleId, commentId, senderId, mediaId, targetUserId, targetAccount, triggerType = 'comment', isSimulation = false }) {
@@ -592,19 +614,29 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
     ? replies[Math.floor(Math.random() * replies.length)]
     : null;
 
-  const needsFollowGate = (features.followGate !== false) && rule.followGateEnabled && !isFollower;
+  const needsFollowGate = ownerPlan !== 'free' && (features.followGate !== false) && rule.followGateEnabled && !isFollower;
   let dmText = needsFollowGate
     ? renderTemplate(rule.nonFollowerMessage, cleanUser)
     : renderTemplate(rule.dmMessage, cleanUser);
 
-  if (!needsFollowGate && rule.businessBrief && String(rule.businessBrief).trim()) {
+  const canUseSmartCloser = ['pro', 'agency', 'owner_free'].includes(ownerPlan);
+  if (!needsFollowGate && canUseSmartCloser && rule.businessBrief && String(rule.businessBrief).trim()) {
+    db.dmMemories = db.dmMemories || {};
+    const memKey = `${rule.userId || targetUserId || 'public'}:${cleanUser.toLowerCase()}`;
+    const history = Array.isArray(db.dmMemories[memKey]) ? db.dmMemories[memKey] : [];
     dmText = await generateSalesBotReply({
       apiKey: db.settings.geminiApiKey,
       businessBrief: rule.businessBrief,
       customerMessage: commentText,
       username: cleanUser,
+      history,
       fallbackReply: dmText
     });
+    if (!isSimulation) {
+      history.push({ role: 'customer', text: String(commentText || '').slice(0, 300) });
+      history.push({ role: 'bot', text: String(dmText || '').slice(0, 400) });
+      db.dmMemories[memKey] = history.slice(-8);
+    }
   }
 
   if (!needsFollowGate && features.leadCapture !== false && rule.leadCaptureEnabled) {
@@ -1385,12 +1417,15 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
-  // Save Creator Mini Website / Bio-Link Storefront
+  // Save Creator Mini Website / Bio-Link Storefront (Paid Plans Only)
   if (pathname === '/api/bio-profile' && req.method === 'POST') {
     try {
       const db = loadDb();
       const user = getSessionUser(req, db);
       if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
+      if (user.plan === 'free' && user.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Publishing your Mini Creator Website requires Creator (₹399/mo) or Pro plan. Upgrade in Plans & Connect!' });
+      }
       const body = await readBody(req);
       const products = Array.isArray(body.products)
         ? body.products.slice(0, 12).map((p) => ({
@@ -1532,6 +1567,50 @@ const server = http.createServer(async (req, res) => {
     return res.end('File not found');
   }
 
+  // Smart Closer: 1-Click Website URL Scanner
+  if (pathname === '/api/ai/fetch-website' && req.method === 'POST') {
+    try {
+      const db = loadDb();
+      const user = getSessionUser(req, db);
+      if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
+      const body = await readBody(req);
+      let rawUrl = String(body.url || '').trim();
+      if (!rawUrl) return sendJson(res, 400, { error: 'Please enter a website URL.' });
+      if (!/^https?:\/\//i.test(rawUrl)) rawUrl = 'https://' + rawUrl;
+      const parsed = new URL(rawUrl);
+      if (!['http:', 'https:'].includes(parsed.protocol)) {
+        return sendJson(res, 400, { error: 'Only http/https URLs are supported.' });
+      }
+      const resp = await fetch(parsed.toString(), {
+        headers: { 'User-Agent': 'FlowSmartCloserBot/1.0 (+https://flow.hancreative.in)' },
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!resp.ok) return sendJson(res, 400, { error: `Could not read website (HTTP ${resp.status}).` });
+      const html = await resp.text();
+      const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      const descMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([\s\S]*?)["']/i)
+        || html.match(/<meta[^>]+content=["']([\s\S]*?)["'][^>]+name=["']description["']/i);
+      const cleanBody = html
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 2600);
+      const title = titleMatch ? titleMatch[1].replace(/\s+/g, ' ').trim() : parsed.hostname;
+      const desc = descMatch ? descMatch[1].replace(/\s+/g, ' ').trim() : '';
+      const summary = [
+        `Website: ${parsed.toString()}`,
+        `Brand Title: ${title}`,
+        desc ? `Summary: ${desc}` : '',
+        `Key Content: ${cleanBody}`
+      ].filter(Boolean).join('\n');
+      return sendJson(res, 200, { ok: true, title, summary });
+    } catch (err) {
+      return sendJson(res, 400, { error: 'Could not scan website: ' + err.message });
+    }
+  }
+
   // Razorpay Billing Endpoints (Zero monthly fee)
   if (pathname === '/api/billing/create-order' && req.method === 'POST') {
     try {
@@ -1539,10 +1618,12 @@ const server = http.createServer(async (req, res) => {
       const user = getSessionUser(req, db);
       if (!user) return sendJson(res, 401, { error: 'Please sign in first to upgrade.' });
       const body = await readBody(req);
-      const plan = body.plan === 'agency' ? 'agency' : 'pro';
+      const plan = body.plan === 'agency' ? 'agency' : body.plan === 'creator' ? 'creator' : 'pro';
       const billingCycle = body.billingCycle === 'annual' ? 'annual' : 'monthly';
       let amountInr = plan === 'agency'
         ? Number(db.settings.agencyPriceInr || PLAN_PRICES.agency)
+        : plan === 'creator'
+        ? Number(db.settings.creatorPriceInr || PLAN_PRICES.creator)
         : Number(db.settings.proPriceInr || PLAN_PRICES.pro);
       if (billingCycle === 'annual') amountInr = amountInr * 10; // 2 months free on annual
       const couponCode = String(body.couponCode || '').trim().toUpperCase();
@@ -1620,10 +1701,12 @@ const server = http.createServer(async (req, res) => {
       if (expected !== razorpay_signature) {
         return sendJson(res, 400, { error: 'Invalid payment signature.' });
       }
-      const nextPlan = plan === 'agency' ? 'agency' : 'pro';
+      const nextPlan = plan === 'agency' ? 'agency' : plan === 'creator' ? 'creator' : 'pro';
       const billingCycle = body.billingCycle === 'annual' ? 'annual' : 'monthly';
       let paidAmt = nextPlan === 'agency'
         ? Number(db.settings.agencyPriceInr || PLAN_PRICES.agency)
+        : nextPlan === 'creator'
+        ? Number(db.settings.creatorPriceInr || PLAN_PRICES.creator)
         : Number(db.settings.proPriceInr || PLAN_PRICES.pro);
       if (billingCycle === 'annual') paidAmt = paidAmt * 10;
       const cCode = String(body.couponCode || '').trim().toUpperCase();
@@ -2084,7 +2167,7 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/terms' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end(legalShell('Terms & Refund Policy', `<h1>Terms of Service &amp; Refund Policy</h1><p>Flow (<strong>flow.hancreative.in</strong>), a SaaS product by <strong>HanCreative</strong>, provides Instagram comment-to-DM, story reply, and creator link-in-bio automation using official Meta Graph APIs. Users are responsible for complying with Instagram and Meta platform policies.</p><h2>Plans &amp; Billing</h2><p>Flow offers a Free plan (₹0, up to 100 DMs/month), <strong>Creator Pro</strong> (₹699/month or ₹6,990/year), and <strong>Agency</strong> (₹2,499/month or ₹24,990/year). Eligible new Instagram Professional accounts also receive a 14-day Creator Pro trial.</p><h2>Cancellation &amp; Refunds</h2><p>Paid plans can be cancelled anytime before the next billing cycle. If you experience a technical issue connecting your Instagram Professional account within 7 days of purchase that our team cannot resolve, contact <a href="mailto:flow@hancreative.in">flow@hancreative.in</a> for a full refund.</p>`));
+    return res.end(legalShell('Terms & Refund Policy', `<h1>Terms of Service &amp; Refund Policy</h1><p>Flow (<strong>flow.hancreative.in</strong>), a SaaS product by <strong>HanCreative</strong>, provides Instagram comment-to-DM, story reply, Mini Creator Website, and Smart Closer AI automation using official Meta Graph APIs. Users are responsible for complying with Instagram and Meta platform policies.</p><h2>Plans &amp; Billing</h2><p>Flow offers a Free plan (₹0, up to 100 DMs/month), <strong>Creator</strong> (₹399/month or ₹3,990/year), <strong>Pro + Smart Closer</strong> (₹799/month or ₹7,990/year), and <strong>Agency</strong> (₹2,499/month or ₹24,990/year for 5 Instagram accounts). Eligible new Instagram Professional accounts also receive a 14-day trial.</p><h2>Cancellation &amp; Refunds</h2><p>Paid plans can be cancelled anytime before the next billing cycle. If you experience a technical issue connecting your Instagram Professional account within 7 days of purchase that our team cannot resolve, contact <a href="mailto:flow@hancreative.in">flow@hancreative.in</a> for a full refund.</p>`));
   }
 
   // Static files (prefer root index.html when uploaded to repo root, else public/index.html)
