@@ -1737,6 +1737,11 @@
                   <div style="flex:1"><label>Agency Plan ID (AutoPay, optional)</label><input id="cmsRzpAgencyPlanId" placeholder="plan_..." /></div>
                 </div>
                 <label>Gemini AI Key (Optional — Powers Natural Sales Bot Brain)</label><input id="cmsGeminiKey" type="password" placeholder="AIza... (from Google AI Studio)" />
+                <div class="row">
+                  <div style="flex:1"><label>Free Email OTP Key — Brevo (300/day free)</label><input id="cmsBrevoKey" type="password" placeholder="xkeysib-... (free at brevo.com)" /></div>
+                  <div style="flex:1"><label>Or Resend Key (3,000/mo free)</label><input id="cmsResendKey" type="password" placeholder="re_... (free at resend.com)" /></div>
+                </div>
+                <label>OTP Sender Email</label><input id="cmsOtpFrom" placeholder="flow@hancreative.in" />
               </div>
             </div>
             <button class="btn" style="margin-top:14px" onclick="saveSiteConfig()">Save &amp; Publish Changes 🚀</button>
@@ -1855,7 +1860,14 @@
         <input id="authPhone" type="tel" placeholder="e.g. +91 9876543210" />
       </div>
       <label>Email</label>
-      <input id="authEmail" type="email" placeholder="you@example.com" />
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="authEmail" type="email" placeholder="you@example.com" />
+        <button type="button" id="sendOtpBtn" class="btn-ghost hidden" style="white-space:nowrap" onclick="sendSignupOtp()">Send OTP</button>
+      </div>
+      <div id="authOtpWrap" class="hidden">
+        <label>6-Digit Email OTP Code</label>
+        <input id="authOtp" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit code from email" />
+      </div>
       <label id="authPassLabel">Password</label>
       <input id="authPassword" type="password" placeholder="••••••" />
       <p id="authError" style="color:var(--danger);font-size:12px;margin:8px 0 0"></p>
@@ -1938,6 +1950,9 @@
         mode === 'login' ? 'Sign In to Flow' : mode === 'register' ? 'Create Free Account' : 'Reset Password';
       document.getElementById('authNameWrap').classList.toggle('hidden', mode !== 'register');
       document.getElementById('authPhoneWrap').classList.toggle('hidden', mode === 'login');
+      const showOtp = mode === 'register' && Boolean(state.settings?.otpRequired);
+      document.getElementById('sendOtpBtn')?.classList.toggle('hidden', !showOtp);
+      document.getElementById('authOtpWrap')?.classList.toggle('hidden', !showOtp);
       document.getElementById('authPassLabel').textContent = mode === 'reset' ? 'New Password' : 'Password';
       document.getElementById('modeLoginBtn').classList.toggle('active', mode === 'login');
       document.getElementById('modeRegBtn').classList.toggle('active', mode === 'register');
@@ -1945,11 +1960,28 @@
       document.getElementById('authError').textContent = '';
     }
 
+    async function sendSignupOtp() {
+      const email = document.getElementById('authEmail')?.value.trim();
+      const errEl = document.getElementById('authError');
+      if (!email) { errEl.style.color = 'var(--danger)'; errEl.textContent = 'Enter your email first.'; return; }
+      errEl.style.color = 'var(--muted)';
+      errEl.textContent = 'Sending 6-digit OTP...';
+      const res = await fetch('/api/auth/send-otp', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json();
+      if (!res.ok) { errEl.style.color = 'var(--danger)'; errEl.textContent = data.error || 'Could not send OTP.'; return; }
+      errEl.style.color = 'var(--green)';
+      errEl.textContent = data.sent ? '6-digit OTP sent ✓ Check your inbox or spam folder.' : 'Email OTP is not enabled yet.';
+    }
+
     async function submitAuth() {
       const email = document.getElementById('authEmail').value;
       const password = document.getElementById('authPassword').value;
       const name = document.getElementById('authName').value;
       const phone = document.getElementById('authPhone').value;
+      const otp = document.getElementById('authOtp')?.value.trim() || '';
       if (authMode === 'reset') {
         const rRes = await fetch('/api/auth/reset-password', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1966,7 +1998,7 @@
       const url = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
       const res = await fetch(url, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, name, phone })
+        body: JSON.stringify({ email, password, name, phone, otp })
       });
       const data = await res.json();
       if (!res.ok) { document.getElementById('authError').textContent = data.error || 'Failed'; return; }
@@ -2909,6 +2941,9 @@
         razorpayProPlanId: document.getElementById('cmsRzpProPlanId')?.value.trim() || '',
         razorpayAgencyPlanId: document.getElementById('cmsRzpAgencyPlanId')?.value.trim() || '',
         geminiApiKey: document.getElementById('cmsGeminiKey')?.value.trim() || '',
+        brevoApiKey: document.getElementById('cmsBrevoKey')?.value.trim() || '',
+        resendApiKey: document.getElementById('cmsResendKey')?.value.trim() || '',
+        otpFromEmail: document.getElementById('cmsOtpFrom')?.value.trim() || 'flow@hancreative.in',
         antiBanDelaySec: Number(document.getElementById('cmsAntiBanDelay')?.value ?? 3),
         maxDmsPerHour: Number(document.getElementById('cmsMaxDmsHr')?.value ?? 45),
         features: {
