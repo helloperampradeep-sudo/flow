@@ -902,6 +902,59 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { user: user ? sanitizeUser(user) : null });
   }
 
+  if (pathname === '/api/auth/send-otp' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return sendJson(res, 400, { error: 'Please enter a valid email address.' });
+      }
+      const db = loadDb();
+      const brevoKey = db.settings.brevoApiKey || process.env.BREVO_API_KEY || '';
+      const resendKey = db.settings.resendApiKey || process.env.RESEND_API_KEY || '';
+      if (!brevoKey && !resendKey) {
+        return sendJson(res, 200, { ok: true, sent: false, otpNotConfigured: true });
+      }
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      db.otpCodes = db.otpCodes || {};
+      db.otpCodes[email] = { code, expiresAt: Date.now() + 10 * 60 * 1000, attempts: 0 };
+      saveDb(db);
+      const fromEmail = db.settings.otpFromEmail || process.env.OTP_FROM_EMAIL || 'flow@hancreative.in';
+      const subject = `Your Flow Verification Code: ${code}`;
+      const htmlContent = `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px"><h2 style="margin:0 0 12px;color:#0f172a">Verify your Flow account</h2><p style="color:#475569;font-size:15px">Enter this 6-digit code to finish creating your Flow account:</p><div style="font-size:32px;font-weight:800;letter-spacing:6px;color:#4f46e5;margin:18px 0">${code}</div><p style="color:#94a3b8;font-size:12px">Expires in 10 minutes. If you didn&rsquo;t request this, ignore this email.</p></div>`;
+      let sentOk = false;
+      if (brevoKey) {
+        const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'api-key': brevoKey },
+          body: JSON.stringify({
+            sender: { name: 'Flow by HanCreative', email: fromEmail },
+            to: [{ email }],
+            subject,
+            htmlContent
+          })
+        });
+        sentOk = r.ok;
+      } else if (resendKey) {
+        const r = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${resendKey}` },
+          body: JSON.stringify({
+            from: `Flow <${fromEmail}>`,
+            to: [email],
+            subject,
+            html: htmlContent
+          })
+        });
+        sentOk = r.ok;
+      }
+      if (!sentOk) return sendJson(res, 400, { error: 'Could not send OTP email. Check your free Brevo/Resend key in Admin.' });
+      return sendJson(res, 200, { ok: true, sent: true });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
   if (pathname === '/api/auth/register' && req.method === 'POST') {
     try {
       const body = await readBody(req);
@@ -909,10 +962,29 @@ const server = http.createServer(async (req, res) => {
       const name = String(body.name || 'Creator').trim();
       const phone = String(body.phone || '').trim();
       const password = String(body.password || '');
-      if (!email || password.length < 4) {
+      const otp = String(body.otp || '').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 4) {
         return sendJson(res, 400, { error: 'Valid email and password (min 4 chars) required.' });
       }
       const db = loadDb();
+      const otpActive = Boolean(db.settings.brevoApiKey || process.env.BREVO_API_KEY || db.settings.resendApiKey || process.env.RESEND_API_KEY);
+      if (otpActive) {
+        const entry = db.otpCodes?.[email];
+        if (!entry || Date.now() > entry.expiresAt) {
+          return sendJson(res, 400, { error: 'Please click "Send OTP" and enter the 6-digit code sent to your email.' });
+        }
+        entry.attempts = (entry.attempts || 0) + 1;
+        if (entry.attempts > 5) {
+          delete db.otpCodes[email];
+          saveDb(db);
+          return sendJson(res, 400, { error: 'Too many invalid OTP attempts. Request a new code.' });
+        }
+        if (entry.code !== otp) {
+          saveDb(db);
+          return sendJson(res, 400, { error: 'Incorrect 6-digit OTP code.' });
+        }
+        delete db.otpCodes[email];
+      }
       if (db.users.some((u) => u.email === email)) {
         return sendJson(res, 409, { error: 'Email already registered. Please sign in.' });
       }
@@ -1302,6 +1374,13 @@ const server = http.createServer(async (req, res) => {
         geminiApiKey: (body.geminiApiKey && body.geminiApiKey !== '••••••••')
           ? String(body.geminiApiKey).trim()
           : (db.settings.geminiApiKey || ''),
+        brevoApiKey: (body.brevoApiKey && body.brevoApiKey !== '••••••••')
+          ? String(body.brevoApiKey).trim()
+          : (db.settings.brevoApiKey || ''),
+        resendApiKey: (body.resendApiKey && body.resendApiKey !== '••••••••')
+          ? String(body.resendApiKey).trim()
+          : (db.settings.resendApiKey || ''),
+        otpFromEmail: body.otpFromEmail !== undefined ? String(body.otpFromEmail).trim() : (db.settings.otpFromEmail || 'flow@hancreative.in'),
         antiBanDelaySec: body.antiBanDelaySec !== undefined ? Number(body.antiBanDelaySec) : (db.settings.antiBanDelaySec ?? 3),
         maxDmsPerHour: body.maxDmsPerHour !== undefined ? Number(body.maxDmsPerHour) : (db.settings.maxDmsPerHour ?? 45),
         uiTexts: body.resetUiTexts
@@ -1955,7 +2034,10 @@ const server = http.createServer(async (req, res) => {
         mode: activeToken ? 'live' : 'simulation',
         igAccessToken: activeToken ? '••••••••' : '',
         razorpayKeySecret: db.settings.razorpayKeySecret ? '••••••••' : '',
-        geminiApiKey: db.settings.geminiApiKey ? '••••••••' : ''
+        geminiApiKey: db.settings.geminiApiKey ? '••••••••' : '',
+        brevoApiKey: db.settings.brevoApiKey ? '••••••••' : '',
+        resendApiKey: db.settings.resendApiKey ? '••••••••' : '',
+        otpRequired: Boolean(db.settings.brevoApiKey || process.env.BREVO_API_KEY || db.settings.resendApiKey || process.env.RESEND_API_KEY)
       },
       rules,
       logs,
