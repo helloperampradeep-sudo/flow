@@ -663,7 +663,7 @@
           <div class="site-review-card">
             <div>
               <div class="site-review-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
-              <p class="site-review-quote">&ldquo;I switched from a dollar-billed tool because my bill kept jumping every time my contact list grew. Flow is &#8377;699 flat, takes UPI, and the official Meta login took me less than three minutes.&rdquo;</p>
+              <p class="site-review-quote">&ldquo;I switched from a dollar-billed tool because my bill kept jumping every time my contact list grew. Flow is &#8377;399 flat, takes UPI, and the official Meta login took me less than three minutes.&rdquo;</p>
             </div>
             <div class="site-review-author">
               <img src="/avatars/rohan.jpg" alt="Rohan Deshmukh" loading="lazy" />
@@ -1230,6 +1230,14 @@
             </div>
 
             <div class="template-grid-3 mob-compact-2">
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;border:2px solid var(--primary);background:linear-gradient(180deg,#eef2ff 0%,#fff 45%)">
+                <div>
+                  <span class="pill live">Smart Closer AI</span>
+                  <h3 style="margin:8px 0 4px">Smart Closer AI Salesperson</h3>
+                  <p class="muted" style="margin:0 0 12px;font-size:13px">Website-trained AI salesperson with chat memory &amp; lead closing.</p>
+                </div>
+                <button class="btn" style="width:100%;justify-content:center" onclick="applyFlowTemplate('salesbot')">Use Smart Closer →</button>
+              </div>
               <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
                 <div>
                   <span class="pill live">Comment</span>
@@ -1269,14 +1277,6 @@
                   <p class="muted" style="margin:0 0 12px;font-size:13px">Gift users who reply to Stories.</p>
                 </div>
                 <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('storygift')">Use →</button>
-              </div>
-              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
-                <div>
-                  <span class="pill live">Comment</span>
-                  <h3 style="margin:8px 0 4px">E-Com Product + Coupon</h3>
-                  <p class="muted" style="margin:0 0 12px;font-size:13px">Send shop link + discount code in DM.</p>
-                </div>
-                <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('ecom')">Use →</button>
               </div>
             </div>
           </div>
@@ -2149,7 +2149,7 @@
         return;
       }
       const p = currentUser.plan || 'free';
-      if (p === 'pro' || p === 'agency' || p === 'owner_free') {
+      if (p === 'creator' || p === 'pro' || p === 'agency' || p === 'owner_free') {
         if (homeCard) homeCard.classList.add('hidden');
       } else {
         if (homeCard) homeCard.classList.remove('hidden');
@@ -3022,7 +3022,8 @@
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="btn-ghost" onclick="setUserPlan('${u.id}','free')">Free (₹0)</button>
             <button class="btn-ghost" onclick="setUserPlan('${u.id}','owner_free')">Owner Free (₹0)</button>
-            <button class="btn-ghost" onclick="setUserPlan('${u.id}','pro')">Pro 30d (₹699)</button>
+            <button class="btn-ghost" onclick="setUserPlan('${u.id}','creator')">Creator 30d (₹399)</button>
+            <button class="btn-ghost" onclick="setUserPlan('${u.id}','pro')">Pro + Closer 30d (₹799)</button>
             <button class="btn-ghost" onclick="setUserPlan('${u.id}','agency')">Agency 30d (₹2,499)</button>
             <button class="btn-ghost" onclick="adminResetPw('${u.id}')">Reset PW</button>
           </div>
@@ -3287,6 +3288,9 @@
       document.getElementById('ruleLeadCapture').checked = t.lead;
       if (t.leadPrompt) document.getElementById('ruleLeadPrompt').value = t.leadPrompt;
       if (document.getElementById('ruleBusinessBrief')) document.getElementById('ruleBusinessBrief').value = t.brief || '';
+      const hasBrief = Boolean(t.brief);
+      if (document.getElementById('smartCloserToggle')) document.getElementById('smartCloserToggle').checked = hasBrief;
+      document.getElementById('smartCloserFields')?.classList.toggle('hidden', !hasBrief);
       document.getElementById('ruleDm').value = t.dm;
       document.getElementById('ruleCtaLabel').value = t.cta;
       updateBuilderPreview();
