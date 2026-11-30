@@ -2069,20 +2069,22 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Meta-required Privacy Policy & Data Deletion pages
+  // Meta-required & Razorpay-required Privacy Policy, Terms & Data Deletion pages
+  const legalShell = (title, bodyHtml) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} — Flow by HanCreative</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;max-width:760px;margin:48px auto;padding:0 20px;line-height:1.7;color:#0f172a;background:#f8fafc} .card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:32px;box-shadow:0 8px 24px rgba(15,23,42,.05)} h1{margin-top:0;font-size:28px;letter-spacing:-0.02em} h2{margin-top:24px;font-size:18px} a{color:#4f46e5;text-decoration:none;font-weight:600} a:hover{text-decoration:underline} .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;font-size:14px;color:#64748b}</style></head><body><div class="card"><div class="top"><strong>Flow by HanCreative</strong><a href="/">&larr; Back to Flow</a></div>${bodyHtml}<hr style="border:none;border-top:1px solid #e2e8f0;margin:28px 0 16px"><p style="font-size:13px;color:#64748b;margin:0"><a href="/privacy">Privacy Policy</a> &bull; <a href="/terms">Terms &amp; Refund Policy</a> &bull; <a href="/data-deletion">Data Deletion</a> &bull; <a href="https://hancreative.in" target="_blank" rel="noopener">HanCreative Agency</a></p></div></body></html>`;
+
   if (pathname === '/privacy' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Privacy Policy — Flow</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6;color:#111}</style></head><body><h1>Privacy Policy — Flow</h1><p>Flow processes Instagram comment and messaging webhook events solely to deliver automated replies and direct messages configured by the account owner.</p><p>We do not sell, rent, or share user data with third parties. Access tokens and automation rules are used only to perform requested automations.</p><p>To request data deletion, visit <a href="/data-deletion">/data-deletion</a>.</p></body></html>`);
+    return res.end(legalShell('Privacy Policy', `<h1>Privacy Policy</h1><p>Flow (<strong>flow.hancreative.in</strong>), operated by <strong>HanCreative</strong>, processes Instagram comment, story, and messaging webhook events solely to deliver automated replies and direct messages configured by the account owner.</p><h2>Data Usage &amp; Security</h2><p>We connect exclusively through official Meta Graph APIs (OAuth). We never ask for or store your Instagram password, and we do not sell, rent, or share user data with third parties.</p><h2>Contact &amp; Deletion</h2><p>For privacy questions, email <a href="mailto:flow@hancreative.in">flow@hancreative.in</a>. To delete your data, visit <a href="/data-deletion">/data-deletion</a>.</p>`));
   }
 
   if (pathname === '/data-deletion' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Data Deletion — Flow</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6;color:#111}</style></head><body><h1>User Data Deletion Instructions</h1><p>You can disconnect your Instagram account and delete your Flow automation rules and logs at any time from the dashboard, or by revoking app access in your Instagram/Facebook Settings &rarr; Apps and Websites.</p></body></html>`);
+    return res.end(legalShell('Data Deletion', `<h1>User Data Deletion Instructions</h1><p>You can disconnect your Instagram account and delete your Flow automation rules, leads, and logs at any time from your Flow dashboard under <strong>Plans &amp; Connect</strong>, or by revoking app access in your Instagram/Facebook <strong>Settings &rarr; Apps and Websites</strong>.</p><p>You may also request full account removal by emailing <a href="mailto:flow@hancreative.in">flow@hancreative.in</a> from your registered email address.</p>`));
   }
 
   if (pathname === '/terms' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Terms & Refund Policy — Flow</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6;color:#111}</style></head><body><h1>Terms of Service &amp; Refund Policy — Flow</h1><p>Flow (flow.hancreative.in) provides Instagram comment-to-DM automation using official Meta Graph APIs. Users are responsible for complying with Instagram and Meta platform policies.</p><h2>Subscriptions &amp; Refunds</h2><p>Paid plans (Creator Pro ₹499/mo, Agency ₹1,999/mo) can be cancelled anytime. If you experience a technical issue connecting your Instagram Professional account within 7 days of purchase, contact support for a full refund.</p><p><a href="/privacy">Privacy Policy</a> &bull; <a href="/data-deletion">Data Deletion</a></p></body></html>`);
+    return res.end(legalShell('Terms & Refund Policy', `<h1>Terms of Service &amp; Refund Policy</h1><p>Flow (<strong>flow.hancreative.in</strong>), a SaaS product by <strong>HanCreative</strong>, provides Instagram comment-to-DM, story reply, and creator link-in-bio automation using official Meta Graph APIs. Users are responsible for complying with Instagram and Meta platform policies.</p><h2>Plans &amp; Billing</h2><p>Flow offers a Free plan (₹0, up to 100 DMs/month), <strong>Creator Pro</strong> (₹699/month or ₹6,990/year), and <strong>Agency</strong> (₹2,499/month or ₹24,990/year). Eligible new Instagram Professional accounts also receive a 14-day Creator Pro trial.</p><h2>Cancellation &amp; Refunds</h2><p>Paid plans can be cancelled anytime before the next billing cycle. If you experience a technical issue connecting your Instagram Professional account within 7 days of purchase that our team cannot resolve, contact <a href="mailto:flow@hancreative.in">flow@hancreative.in</a> for a full refund.</p>`));
   }
 
   // Static files (prefer root index.html when uploaded to repo root, else public/index.html)
@@ -2094,7 +2096,7 @@ const server = http.createServer(async (req, res) => {
     filePath = rootFallback;
   }
   if ((filePath.startsWith(PUBLIC_DIR) || filePath.startsWith(__dirname)) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-    const ext = path.extname(filePath);
+    const ext = path.extname(filePath).toLowerCase();
     const mime =
       ext === '.html'
         ? 'text/html; charset=utf-8'
@@ -2102,8 +2104,24 @@ const server = http.createServer(async (req, res) => {
         ? 'application/javascript'
         : ext === '.css'
         ? 'text/css'
+        : ext === '.jpg' || ext === '.jpeg'
+        ? 'image/jpeg'
+        : ext === '.png'
+        ? 'image/png'
+        : ext === '.webp'
+        ? 'image/webp'
+        : ext === '.svg'
+        ? 'image/svg+xml'
+        : ext === '.gif'
+        ? 'image/gif'
+        : ext === '.ico'
+        ? 'image/x-icon'
         : 'application/octet-stream';
-    res.writeHead(200, { 'Content-Type': mime });
+    const headers = { 'Content-Type': mime };
+    if (['.jpg', '.jpeg', '.png', '.webp', '.svg', '.gif', '.ico'].includes(ext)) {
+      headers['Cache-Control'] = 'public, max-age=86400';
+    }
+    res.writeHead(200, headers);
     return fs.createReadStream(filePath).pipe(res);
   }
 

@@ -319,10 +319,566 @@
       #builderPreviewCol.mob-collapsed { display: none !important; }
     }
     .mob-only { display: none; }
+
+    /* ===== PUBLIC WEBSITE (LOGGED-OUT PREMIUM EXPERIENCE) ===== */
+    .site-shell { min-height: 100vh; color: var(--text); }
+    .site-announce {
+      background: #0f172a; color: #e2e8f0; text-align: center; padding: 8px 16px;
+      font-size: 12.5px; font-weight: 600; letter-spacing: 0.01em;
+    }
+    .site-announce strong { color: #34d399; }
+    .site-nav-wrap {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255, 255, 255, 0.88); backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .site-nav {
+      max-width: 1180px; margin: 0 auto; padding: 12px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .site-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; color: var(--text); text-decoration: none; }
+    .site-links { display: flex; align-items: center; gap: 22px; }
+    .site-links a {
+      color: #475569; text-decoration: none; font-size: 14px; font-weight: 600; transition: color 0.15s;
+    }
+    .site-links a:hover { color: var(--primary); }
+    .site-agency-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #eef2ff; color: var(--primary) !important;
+      padding: 6px 12px; border-radius: 999px; font-weight: 700 !important;
+      border: 1px solid #c7d2fe;
+    }
+    .site-nav-cta { display: flex; align-items: center; gap: 10px; }
+    .site-mob-toggle { display: none; background: transparent; border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; font-size: 16px; cursor: pointer; }
+    .site-mob-menu {
+      display: none; flex-direction: column; gap: 10px; padding: 14px 20px 18px;
+      border-top: 1px solid var(--border); background: #fff;
+    }
+    .site-mob-menu.open { display: flex; }
+    .site-mob-menu a { color: var(--text); text-decoration: none; font-weight: 600; font-size: 14px; padding: 6px 0; }
+
+    .site-container { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+    .site-section { padding: 72px 0; }
+    .site-section-alt { background: rgba(255, 255, 255, 0.72); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .site-eyebrow {
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px;
+      border-radius: 999px; background: #eef2ff; color: var(--primary);
+      font-size: 12px; font-weight: 700; border: 1px solid #c7d2fe;
+    }
+    .site-hero {
+      padding: 56px 0 48px;
+      display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 40px; align-items: center;
+    }
+    .site-hero h1 {
+      font-size: clamp(32px, 4.4vw, 52px); line-height: 1.08; letter-spacing: -0.03em;
+      margin: 16px 0 18px; font-weight: 800; color: #0f172a;
+    }
+    .site-hero-sub { font-size: 17px; color: #475569; line-height: 1.6; max-width: 560px; margin: 0 0 26px; }
+    .site-hero-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .site-btn-lg { padding: 13px 22px; font-size: 15px; border-radius: 12px; }
+    .site-trust-row {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;
+      margin-top: 28px; padding: 20px; background: #fff; border: 1px solid var(--border);
+      border-radius: 16px; box-shadow: var(--shadow);
+    }
+    .site-trust-item b { display: block; font-size: 14px; color: #0f172a; margin-bottom: 2px; }
+    .site-trust-item span { font-size: 12.5px; color: var(--muted); }
+
+    .site-demo-box {
+      background: #0f172a; color: #f8fafc; border-radius: 22px; padding: 20px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22); border: 1px solid rgba(255,255,255,0.1);
+    }
+    .site-demo-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+    .site-chip {
+      border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06);
+      color: #e2e8f0; padding: 6px 12px; border-radius: 999px; font-size: 12px;
+      font-weight: 700; cursor: pointer; transition: all 0.15s;
+    }
+    .site-chip.active, .site-chip:hover { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .site-ig-thread {
+      background: #020617; border: 1px solid #1e293b; border-radius: 16px;
+      padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: 270px;
+    }
+    .site-bubble-in {
+      align-self: flex-start; background: #1e293b; color: #f1f5f9;
+      padding: 9px 13px; border-radius: 14px 14px 14px 4px; font-size: 13px; max-width: 85%;
+    }
+    .site-bubble-out {
+      align-self: flex-end; background: linear-gradient(135deg, #4f46e5, #6366f1); color: #fff;
+      padding: 10px 13px; border-radius: 14px 14px 4px 14px; font-size: 13px; max-width: 88%;
+    }
+    .site-cta-pill {
+      display: inline-block; margin-top: 8px; background: #fff; color: #0f172a;
+      font-weight: 700; font-size: 12px; padding: 6px 12px; border-radius: 8px; text-decoration: none;
+    }
+
+    .site-sec-head { text-align: center; max-width: 680px; margin: 0 auto 42px; }
+    .site-sec-head h2 { font-size: clamp(26px, 3vw, 36px); letter-spacing: -0.025em; margin: 10px 0 10px; font-weight: 800; }
+    .site-sec-head p { color: #475569; font-size: 16px; margin: 0; }
+
+    .site-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .site-feature-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 18px;
+      padding: 24px; box-shadow: var(--shadow); transition: transform 0.18s;
+    }
+    .site-feature-card:hover { transform: translateY(-2px); }
+    .site-ico-box {
+      width: 42px; height: 42px; border-radius: 12px; background: #eef2ff; color: var(--primary);
+      display: flex; align-items: center; justify-content: center; margin-bottom: 14px;
+    }
+    .site-feature-card h3 { margin: 0 0 8px; font-size: 17px; font-weight: 700; }
+    .site-feature-card p { margin: 0; font-size: 14px; color: #475569; line-height: 1.55; }
+
+    .site-reviews-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .site-review-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 18px;
+      padding: 22px; box-shadow: var(--shadow); display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+    }
+    .site-review-stars { color: #f59e0b; font-size: 14px; letter-spacing: 2px; margin-bottom: 8px; }
+    .site-review-quote { font-size: 14.5px; color: #1e293b; line-height: 1.6; margin: 0; }
+    .site-review-author { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .site-review-author img {
+      width: 46px; height: 46px; border-radius: 50%; object-fit: cover; object-position: center top;
+      border: 2px solid #e2e8f0; flex-shrink: 0;
+    }
+    .site-review-author b { display: block; font-size: 14px; color: #0f172a; }
+    .site-review-author span { font-size: 12.5px; color: var(--muted); }
+
+    .site-compare-wrap {
+      background: #fff; border: 1px solid var(--border); border-radius: 18px;
+      overflow-x: auto; box-shadow: var(--shadow);
+    }
+    .site-compare-table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 580px; }
+    .site-compare-table th, .site-compare-table td { padding: 14px 18px; text-align: left; border-bottom: 1px solid var(--border); }
+    .site-compare-table th { background: #f8fafc; font-weight: 700; color: #0f172a; }
+    .site-compare-table td.flow-col { background: #eef2ff; font-weight: 700; color: #1e1b4b; }
+
+    .site-footer {
+      background: #0f172a; color: #cbd5e1; padding: 48px 20px 32px; margin-top: 40px;
+    }
+    .site-footer-grid {
+      max-width: 1180px; margin: 0 auto; display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 28px;
+    }
+    .site-footer a { color: #94a3b8; text-decoration: none; display: block; font-size: 13.5px; margin-bottom: 8px; }
+    .site-footer a:hover { color: #fff; }
+
+    .template-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 980px) {
+      .site-hero { grid-template-columns: 1fr; padding: 36px 0; gap: 28px; }
+      .site-trust-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .site-grid-3, .site-reviews-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .site-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .site-links { display: none; }
+      .site-mob-toggle { display: inline-flex; align-items: center; }
+      .template-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .site-section { padding: 48px 0; }
+      .site-trust-row, .site-grid-3, .site-reviews-grid, .site-footer-grid { grid-template-columns: 1fr; }
+      .site-nav-cta .btn-ghost { display: none; }
+      .template-grid-3 { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
-  <div class="app-shell">
+  <!-- ================= PUBLIC MARKETING WEBSITE (LOGGED-OUT DEFAULT) ================= -->
+  <div id="publicWebsite" class="site-shell">
+    <div class="site-announce">
+      New: <strong>14-Day Creator Pro Trial</strong> on your Instagram Professional account &bull; Official Meta Graph API &bull; Razorpay UPI &amp; Cards
+    </div>
+
+    <div class="site-nav-wrap">
+      <nav class="site-nav">
+        <a href="#top" class="site-brand">
+          <svg width="32" height="32" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs><linearGradient id="siteFlowGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop stop-color="#4f46e5"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs>
+            <rect width="64" height="64" rx="16" fill="url(#siteFlowGrad)"/>
+            <path d="M21 19H44V26.5H29V31.5H41V38.5H29V47H21V19Z" fill="white"/>
+            <circle cx="45" cy="43" r="5" fill="#34d399"/>
+          </svg>
+          <span>Flow</span>
+        </a>
+
+        <div class="site-links">
+          <a href="#siteFeatures">Features</a>
+          <a href="#siteUseCases">Use Cases</a>
+          <a href="#siteReviews">Reviews</a>
+          <a href="#sitePricing">Pricing</a>
+          <a href="#siteAbout">About</a>
+          <a href="#siteContact">Contact</a>
+          <a href="https://hancreative.in" target="_blank" rel="noopener" class="site-agency-pill">Agency &nearr;</a>
+        </div>
+
+        <div class="site-nav-cta">
+          <button class="btn-ghost" onclick="openAuthAs('login')">Sign In</button>
+          <button class="btn" onclick="openAuthAs('register')">Start Free Trial</button>
+          <button class="site-mob-toggle" aria-label="Toggle Menu" onclick="document.getElementById('siteMobMenu').classList.toggle('open')">&#9776;</button>
+        </div>
+      </nav>
+      <div id="siteMobMenu" class="site-mob-menu">
+        <a href="#siteFeatures" onclick="this.parentElement.classList.remove('open')">Features</a>
+        <a href="#siteUseCases" onclick="this.parentElement.classList.remove('open')">Use Cases</a>
+        <a href="#siteReviews" onclick="this.parentElement.classList.remove('open')">Reviews</a>
+        <a href="#sitePricing" onclick="this.parentElement.classList.remove('open')">Pricing</a>
+        <a href="#siteAbout" onclick="this.parentElement.classList.remove('open')">About</a>
+        <a href="#siteContact" onclick="this.parentElement.classList.remove('open')">Contact</a>
+        <a href="https://hancreative.in" target="_blank" rel="noopener" style="color:var(--primary)">HanCreative Agency &nearr;</a>
+        <button class="btn-ghost" style="justify-content:center" onclick="openAuthAs('login')">Sign In</button>
+      </div>
+    </div>
+
+    <!-- HERO -->
+    <section id="top" class="site-container">
+      <div class="site-hero">
+        <div>
+          <span class="site-eyebrow">Official Meta Graph API &bull; Built by HanCreative</span>
+          <h1>Turn every Reel comment into a DM, follower, and sale.</h1>
+          <p class="site-hero-sub">Stop replying &ldquo;check link in bio&rdquo; by hand. When someone comments on your Reel or replies to a Story, Flow sends the exact link to their DMs in seconds, asks non-followers to follow first, and tracks every click.</p>
+          <div class="site-hero-actions">
+            <button class="btn site-btn-lg" onclick="openAuthAs('register')">Start 14-Day Free Trial</button>
+            <a href="#sitePricing" class="btn-ghost site-btn-lg" style="text-decoration:none">See Pricing (From &#8377;0)</a>
+          </div>
+          <p class="muted" style="font-size:13px;margin:14px 0 0">No credit card required &bull; 100 free DMs/month forever &bull; UPI, Cards &amp; NetBanking</p>
+        </div>
+
+        <!-- INTERACTIVE HERO DEMO -->
+        <div class="site-demo-box">
+          <div class="row" style="margin-bottom:8px">
+            <span style="font-size:13px;font-weight:700;color:#e2e8f0">Try Live Comment-to-DM Preview</span>
+            <span class="pill live" style="font-size:11px">2 sec reply</span>
+          </div>
+          <div class="site-demo-chips">
+            <button class="site-chip active" onclick="setHeroDemo('LINK', this)">Comment &ldquo;LINK&rdquo;</button>
+            <button class="site-chip" onclick="setHeroDemo('PRICE', this)">Comment &ldquo;PRICE&rdquo;</button>
+            <button class="site-chip" onclick="setHeroDemo('GUIDE', this)">Comment &ldquo;GUIDE&rdquo;</button>
+          </div>
+          <div class="site-ig-thread" id="heroDemoThread"></div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <input id="heroDemoInput" placeholder="Or type any comment keyword..." style="background:#1e293b;border:1px solid #334155;color:#fff;font-size:13px" onkeydown="if(event.key==='Enter')runCustomHeroDemo()" />
+            <button class="btn" style="white-space:nowrap" onclick="runCustomHeroDemo()">Test</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="site-trust-row">
+        <div class="site-trust-item"><b>Meta API Verified</b><span>Connect via official Facebook OAuth. Never share your password.</span></div>
+        <div class="site-trust-item"><b>Mobile + Laptop Follow-Gate</b><span>Works on mobile buttons AND laptop web with quick FOLLOWED check.</span></div>
+        <div class="site-trust-item"><b>Mini Creator Website</b><span>Launch your own /u/handle storefront &amp; lead form in 2 minutes.</span></div>
+        <div class="site-trust-item"><b>Flat INR Pricing</b><span>No USD FX markups or sudden contact-tier price jumps.</span></div>
+      </div>
+    </section>
+
+    <!-- FEATURES / SERVICES -->
+    <section id="siteFeatures" class="site-section site-section-alt">
+      <div class="site-container">
+        <div class="site-sec-head">
+          <span class="site-eyebrow">Everything You Need</span>
+          <h2>Built for creators, coaches, and fast-growing brands</h2>
+          <p>Replace manual DM copy-pasting and expensive foreign tools with one fast, Meta-safe workspace.</p>
+        </div>
+        <div class="site-grid-3">
+          <div class="site-feature-card">
+            <div class="site-ico-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+            <h3>Comment-to-DM Automation</h3>
+            <p>Pick a specific Reel or all posts. Reply to the public comment automatically and send a custom DM with your link in under 2 seconds.</p>
+          </div>
+          <div class="site-feature-card">
+            <div class="site-ico-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg></div>
+            <h3>Smart Follow-Gate</h3>
+            <p>Ask non-followers to follow your page before unlocking the link. Includes mobile quick-buttons plus automatic FOLLOWED text detection on Instagram Web.</p>
+          </div>
+          <div class="site-feature-card">
+            <div class="site-ico-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+            <h3>Story &amp; DM Keyword Replies</h3>
+            <p>Trigger DMs whenever someone replies to your Stories or sends a keyword in your inbox — ideal for flash sales, webinars, and offers.</p>
+          </div>
+          <div class="site-feature-card">
+            <div class="site-ico-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
+            <h3>Mini Creator Website (/u/you)</h3>
+            <p>Get a clean link-in-bio page with 4 themes, featured products, WhatsApp button, and an inline lead capture form synced to your dashboard.</p>
+          </div>
+          <div class="site-feature-card">
+            <div class="site-ico-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+            <h3>Lead Capture &amp; CSV Bulk Import</h3>
+            <p>Collect emails and WhatsApp numbers right inside Instagram DMs, export leads as CSV anytime, or bulk-import flows in seconds.</p>
+          </div>
+          <div class="site-feature-card">
+            <div class="site-ico-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></div>
+            <h3>Agency Multi-Account Tools</h3>
+            <p>Manage client campaigns with higher quotas, AI reply drafting, and dedicated support from our team at HanCreative.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- USE CASES SWITCHER -->
+    <section id="siteUseCases" class="site-section">
+      <div class="site-container">
+        <div class="site-sec-head">
+          <span class="site-eyebrow">Use Cases</span>
+          <h2>See how different accounts use Flow every day</h2>
+        </div>
+        <div class="seg" style="max-width:680px;margin:0 auto 24px">
+          <button class="seg-btn active" onclick="setPublicUseCase('creators', this)">Reels &amp; Creators</button>
+          <button class="seg-btn" onclick="setPublicUseCase('coaches', this)">Coaches &amp; Courses</button>
+          <button class="seg-btn" onclick="setPublicUseCase('d2c', this)">D2C &amp; Brands</button>
+          <button class="seg-btn" onclick="setPublicUseCase('agencies', this)">Agencies</button>
+        </div>
+        <div class="card" style="max-width:860px;margin:0 auto;padding:28px" id="publicUseCaseCard"></div>
+      </div>
+    </section>
+
+    <!-- INDIAN CREATOR REVIEWS -->
+    <section id="siteReviews" class="site-section site-section-alt">
+      <div class="site-container">
+        <div class="site-sec-head">
+          <span class="site-eyebrow">Trusted Across India</span>
+          <h2>Creators &amp; founders growing on autopilot</h2>
+          <p>Real stories from Indian creators, coaches, and D2C brands using Flow to turn comments into followers and sales.</p>
+        </div>
+        <div class="site-reviews-grid">
+          <div class="site-review-card">
+            <div>
+              <div class="site-review-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+              <p class="site-review-quote">&ldquo;Earlier I used to sit for 45 minutes after posting a Reel just replying &lsquo;check bio&rsquo;. Now people comment AI and get the Notion link in two seconds. Follow-gate alone added 1,400+ real followers last month.&rdquo;</p>
+            </div>
+            <div class="site-review-author">
+              <img src="/avatars/aarav.jpg" alt="Aarav Mehta" loading="lazy" />
+              <div><b>Aarav Mehta</b><span>Tech &amp; AI Creator, Bengaluru &bull; 184K</span></div>
+            </div>
+          </div>
+
+          <div class="site-review-card">
+            <div>
+              <div class="site-review-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+              <p class="site-review-quote">&ldquo;Most of my clients find me through workout Reels. Setting up a simple &lsquo;PLAN&rsquo; keyword that sends my diet guide and collects their WhatsApp number literally doubled my 1:1 coaching inquiries.&rdquo;</p>
+            </div>
+            <div class="site-review-author">
+              <img src="/avatars/priya.jpg" alt="Priya Nair" loading="lazy" />
+              <div><b>Priya Nair</b><span>Fitness &amp; Nutrition Coach, Mumbai &bull; 92K</span></div>
+            </div>
+          </div>
+
+          <div class="site-review-card">
+            <div>
+              <div class="site-review-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+              <p class="site-review-quote">&ldquo;I switched from a dollar-billed tool because my bill kept jumping every time my contact list grew. Flow is &#8377;699 flat, takes UPI, and the official Meta login took me less than three minutes.&rdquo;</p>
+            </div>
+            <div class="site-review-author">
+              <img src="/avatars/rohan.jpg" alt="Rohan Deshmukh" loading="lazy" />
+              <div><b>Rohan Deshmukh</b><span>Finance Educator, Pune &bull; 310K</span></div>
+            </div>
+          </div>
+
+          <div class="site-review-card">
+            <div>
+              <div class="site-review-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+              <p class="site-review-quote">&ldquo;When we launch a new serum Reel, people ask for shade or price in the comments. Flow replies publicly and sends the exact product page + coupon code right in DM. Zero missed orders at night.&rdquo;</p>
+            </div>
+            <div class="site-review-author">
+              <img src="/avatars/ananya.jpg" alt="Ananya Kapoor" loading="lazy" />
+              <div><b>Ananya Kapoor</b><span>D2C Skincare Founder, New Delhi &bull; 68K</span></div>
+            </div>
+          </div>
+
+          <div class="site-review-card">
+            <div>
+              <div class="site-review-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+              <p class="site-review-quote">&ldquo;The built-in Mini Website saved me from paying for a separate link-in-bio subscription. I put my workshop link and lead form right on /u/karthik and track clicks inside the same dashboard.&rdquo;</p>
+            </div>
+            <div class="site-review-author">
+              <img src="/avatars/karthik.jpg" alt="Karthik Reddy" loading="lazy" />
+              <div><b>Karthik Reddy</b><span>Digital Product Coach, Hyderabad &bull; 145K</span></div>
+            </div>
+          </div>
+
+          <div class="site-review-card" style="background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fff">
+            <div>
+              <span class="pill live" style="margin-bottom:12px">14-Day Pro Trial</span>
+              <h3 style="margin:8px 0 10px;font-size:21px;color:#fff">Ready to automate your next Reel?</h3>
+              <p style="color:#cbd5e1;font-size:14px;line-height:1.6;margin:0">Connect your Instagram Professional account in under 2 minutes and see your first comment-to-DM live today.</p>
+            </div>
+            <button class="btn" style="width:100%;justify-content:center;padding:12px" onclick="openAuthAs('register')">Create Free Account &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHY FLOW COMPARISON -->
+    <section class="site-section">
+      <div class="site-container">
+        <div class="site-sec-head">
+          <span class="site-eyebrow">Why Creators Switch</span>
+          <h2>Built for Indian creators, without USD billing headaches</h2>
+        </div>
+        <div class="site-compare-wrap">
+          <table class="site-compare-table">
+            <thead>
+              <tr>
+                <th>What Matters</th>
+                <th class="flow-col">Flow by HanCreative</th>
+                <th>Global Tools (ManyChat / LinkDM)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Pricing Currency</td><td class="flow-col">Flat INR (&#8377;0 Free, &#8377;699/mo Pro)</td><td>USD ($15–$45+/mo + FX fees)</td></tr>
+              <tr><td>Payment Methods</td><td class="flow-col">UPI, RuPay, Indian Cards, NetBanking</td><td>International Credit Card required</td></tr>
+              <tr><td>Follow-Gate (Mobile + Laptop)</td><td class="flow-col">&#10003; Buttons + FOLLOWED text support</td><td>Mobile buttons only</td></tr>
+              <tr><td>Mini Creator Website (/u/you)</td><td class="flow-col">&#10003; Included Free (4 Themes)</td><td>Separate paid tool needed</td></tr>
+              <tr><td>Account Safety</td><td class="flow-col">&#10003; Official Meta Graph API</td><td>Official Meta Graph API</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PUBLIC PRICING -->
+    <section id="sitePricing" class="site-section site-section-alt">
+      <div class="site-container">
+        <div class="site-sec-head" style="margin-bottom:24px">
+          <span class="site-eyebrow">Simple, Transparent Pricing</span>
+          <h2>Start free. Upgrade only when you grow.</h2>
+          <p>Every new Instagram Professional account also unlocks a 14-day Creator Pro trial.</p>
+        </div>
+        <div class="row" style="justify-content:center;margin-bottom:24px">
+          <div class="seg" style="width:280px">
+            <button class="seg-btn active" id="pubBillMonthlyBtn" onclick="setBillingCycle('monthly')">Monthly</button>
+            <button class="seg-btn" id="pubBillAnnualBtn" onclick="setBillingCycle('annual')">Annual (2 Months Free)</button>
+          </div>
+        </div>
+        <div class="price-grid">
+          <div class="price-card">
+            <div>
+              <div class="row"><h3 style="margin:0;font-size:18px">Free Starter</h3><span class="pill">Forever Free</span></div>
+              <div class="price-num">&#8377;0<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
+              <p class="muted" style="margin:0 0 8px;font-size:13px">Test Comment-to-DM automation</p>
+              <ul class="price-list">
+                <li><span class="price-chk">&#10003;</span><span>100 automated DMs / month</span></li>
+                <li><span class="price-chk">&#10003;</span><span>Up to 2 active flows</span></li>
+                <li><span class="price-chk">&#10003;</span><span>Official Meta API connection</span></li>
+                <li><span class="price-chk">&#10003;</span><span>Mini Creator Website (/u/you)</span></li>
+              </ul>
+            </div>
+            <button class="btn-ghost" style="margin-top:22px;width:100%;padding:11px" onclick="openAuthAs('register')">Start Free</button>
+          </div>
+
+          <div class="price-card featured">
+            <div>
+              <div class="row"><h3 style="margin:0;font-size:18px;color:var(--primary)">Creator Pro</h3><span class="pill live">Most Popular</span></div>
+              <div class="price-num" id="pubProPrice"><span class="price-strike">&#8377;1,199</span>&#8377;699<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
+              <p class="muted" style="margin:0 0 8px;font-size:13px">Unlimited DMs, Follow-Gate &amp; Lead Capture</p>
+              <ul class="price-list">
+                <li><span class="price-chk">&#10003;</span><span><b>Unlimited</b> Comment, Story &amp; DM triggers</span></li>
+                <li><span class="price-chk">&#10003;</span><span>Follow-Gate to grow real followers</span></li>
+                <li><span class="price-chk">&#10003;</span><span>Email &amp; WhatsApp Lead Capture + CSV</span></li>
+                <li><span class="price-chk">&#10003;</span><span>14-Day Free Trial for new IG accounts</span></li>
+              </ul>
+            </div>
+            <button class="btn" style="margin-top:22px;width:100%;justify-content:center;padding:12px" onclick="openAuthAs('register')">Start 14-Day Pro Trial</button>
+          </div>
+
+          <div class="price-card">
+            <div>
+              <div class="row"><h3 style="margin:0;font-size:18px">Agency</h3><span class="pill">Teams &amp; Brands</span></div>
+              <div class="price-num" id="pubAgencyPrice"><span class="price-strike">&#8377;2,999</span>&#8377;2,499<span class="muted" style="font-size:14px;font-weight:600">/mo</span></div>
+              <p class="muted" style="margin:0 0 8px;font-size:13px">For agencies &amp; high-volume brands</p>
+              <ul class="price-list">
+                <li><span class="price-chk">&#10003;</span><span>Everything in Creator Pro</span></li>
+                <li><span class="price-chk">&#10003;</span><span>Multi-account management</span></li>
+                <li><span class="price-chk">&#10003;</span><span>AI Reply &amp; Sales Closer Assistant</span></li>
+                <li><span class="price-chk">&#10003;</span><span>Priority WhatsApp &amp; Email Support</span></li>
+              </ul>
+            </div>
+            <button class="btn-ghost" style="margin-top:22px;width:100%;padding:11px" onclick="openAuthAs('register')">Get Agency Plan</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABOUT + CONTACT + FAQ -->
+    <section id="siteAbout" class="site-section">
+      <div class="site-container">
+        <div class="grid-2" style="gap:28px;align-items:start">
+          <div>
+            <span class="site-eyebrow">About HanCreative</span>
+            <h2 style="font-size:30px;margin:12px 0 12px;letter-spacing:-0.02em">Built by creators &amp; marketers who needed a cleaner way</h2>
+            <p style="color:#475569;line-height:1.7;margin:0 0 14px">Flow is built by <strong>HanCreative</strong> (<a href="https://hancreative.in" target="_blank" rel="noopener" style="color:var(--primary);font-weight:700;text-decoration:none">hancreative.in</a>). After running Instagram growth campaigns for Indian creators and businesses, we got tired of bloated dashboards and expensive dollar subscriptions.</p>
+            <p style="color:#475569;line-height:1.7;margin:0 0 20px">So we built Flow: fast setup, official Meta Graph API safety, honest INR pricing, and an agency team ready to help if you ever want done-for-you growth.</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <a href="https://hancreative.in" target="_blank" rel="noopener" class="btn-ghost" style="text-decoration:none">Visit HanCreative Agency &nearr;</a>
+              <button class="btn" onclick="openAuthAs('register')">Try Flow Free</button>
+            </div>
+          </div>
+
+          <div id="siteContact" class="card" style="padding:26px">
+            <h3 style="margin:0 0 6px;font-size:20px">Contact &amp; Support</h3>
+            <p class="muted" style="margin:0 0 14px;font-size:13.5px">Questions about setup, Meta verification, or agency plans? Email <a href="mailto:flow@hancreative.in" style="color:var(--primary);font-weight:700">flow@hancreative.in</a> or send us a quick message below.</p>
+            <label>Your Name</label>
+            <input id="pubContactName" placeholder="Your full name" />
+            <label>Email</label>
+            <input id="pubContactEmail" type="email" placeholder="you@example.com" />
+            <label>Message</label>
+            <textarea id="pubContactMsg" rows="3" placeholder="Tell us how we can help..."></textarea>
+            <p id="pubContactStatus" class="muted" style="font-size:13px;margin:8px 0 0"></p>
+            <button class="btn" style="width:100%;justify-content:center;margin-top:10px" onclick="submitPublicContact()">Send Message</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:36px;padding:26px">
+          <h3 style="margin:0 0 14px;font-size:20px">Frequently Asked Questions</h3>
+          <div class="grid-2">
+            <div>
+              <details class="list-item" open><summary style="cursor:pointer;font-weight:700">Is Flow safe for my Instagram account?</summary><p class="muted" style="margin:8px 0 0;font-size:13.5px">Yes. Flow uses the official Meta Graph API via Facebook OAuth. You never share your Instagram password.</p></details>
+              <details class="list-item"><summary style="cursor:pointer;font-weight:700">Do I need an Instagram Professional account?</summary><p class="muted" style="margin:8px 0 0;font-size:13.5px">Yes, Meta requires a free Creator or Business Instagram account linked to a Facebook Page.</p></details>
+              <details class="list-item"><summary style="cursor:pointer;font-weight:700">How does the 14-day Pro trial work?</summary><p class="muted" style="margin:8px 0 0;font-size:13.5px">Create your free account and connect your Instagram Professional account. Eligible accounts get 14 days of Creator Pro unlocked automatically.</p></details>
+            </div>
+            <div>
+              <details class="list-item"><summary style="cursor:pointer;font-weight:700">Does Follow-Gate work on laptop Instagram too?</summary><p class="muted" style="margin:8px 0 0;font-size:13.5px">Yes! Mobile users see quick tap buttons, and desktop/laptop users can also reply FOLLOWED to unlock the link immediately.</p></details>
+              <details class="list-item"><summary style="cursor:pointer;font-weight:700">Can I cancel or get a refund?</summary><p class="muted" style="margin:8px 0 0;font-size:13.5px">You can cancel anytime. If a technical issue prevents connecting your account within 7 days of purchase, we offer a full refund.</p></details>
+              <details class="list-item"><summary style="cursor:pointer;font-weight:700">Do you offer done-for-you agency services?</summary><p class="muted" style="margin:8px 0 0;font-size:13.5px">Yes — click <a href="https://hancreative.in" target="_blank" rel="noopener" style="color:var(--primary)">Agency &nearr;</a> in the top menu to visit HanCreative.</p></details>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <div class="site-footer-grid">
+        <div>
+          <strong style="color:#fff;font-size:18px">Flow by HanCreative</strong>
+          <p style="font-size:13.5px;color:#94a3b8;line-height:1.6;margin:10px 0 0">Official Meta Graph API Instagram automation, Follow-Gate, and Mini Creator Websites built in India.</p>
+        </div>
+        <div>
+          <strong style="color:#fff;font-size:14px;display:block;margin-bottom:10px">Product</strong>
+          <a href="#siteFeatures">Features</a>
+          <a href="#siteUseCases">Use Cases</a>
+          <a href="#siteReviews">Creator Reviews</a>
+          <a href="#sitePricing">Pricing</a>
+        </div>
+        <div>
+          <strong style="color:#fff;font-size:14px;display:block;margin-bottom:10px">Company</strong>
+          <a href="#siteAbout">About Us</a>
+          <a href="#siteContact">Contact Support</a>
+          <a href="https://hancreative.in" target="_blank" rel="noopener">HanCreative Agency &nearr;</a>
+          <a href="mailto:flow@hancreative.in">flow@hancreative.in</a>
+        </div>
+        <div>
+          <strong style="color:#fff;font-size:14px;display:block;margin-bottom:10px">Legal</strong>
+          <a href="/privacy" target="_blank">Privacy Policy</a>
+          <a href="/terms" target="_blank">Terms &amp; Refund Policy</a>
+          <a href="/data-deletion" target="_blank">Data Deletion</a>
+        </div>
+      </div>
+      <div style="max-width:1180px;margin:28px auto 0;padding-top:18px;border-top:1px solid rgba(255,255,255,0.08);font-size:12.5px;color:#64748b;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <span>&copy; 2026 HanCreative. All rights reserved.</span>
+        <span>flow.hancreative.in</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ================= LOGGED-IN SAAS APP WORKSPACE ================= -->
+  <div id="appShell" class="app-shell hidden">
     <!-- CLEAN SIDEBAR -->
     <aside class="sidebar">
       <div>
@@ -356,6 +912,7 @@
         <div class="muted" style="font-size:12px;margin-bottom:6px">Instagram Status</div>
         <span id="modeBadge" class="pill">Ready to Connect</span>
         <div class="muted" style="font-size:11px;margin-top:10px">
+          <a href="https://hancreative.in" target="_blank" rel="noopener" style="color:#a5b4fc;text-decoration:none;font-weight:700">Agency &nearr;</a> •
           <a href="/privacy" target="_blank" style="color:var(--muted);text-decoration:none">Privacy</a> •
           <a href="/terms" target="_blank" style="color:var(--muted);text-decoration:none">Terms</a>
         </div>
@@ -607,7 +1164,7 @@
             <div class="card">
               <h3 style="margin-top:0">Customize Your Mini Website</h3>
               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">
-                <div><label>Display Name / Brand</label><input id="bioTitleInp" placeholder="e.g. Pradeep | Creator" oninput="updateMiniWebPreview()" /></div>
+                <div><label>Display Name / Brand</label><input id="bioTitleInp" placeholder="e.g. Aarav | Tech &amp; AI Creator" oninput="updateMiniWebPreview()" /></div>
                 <div><label>Tagline / Bio</label><input id="bioTaglineInp" placeholder="Helping creators grow &amp; monetize" oninput="updateMiniWebPreview()" /></div>
                 <div><label>WhatsApp Number</label><input id="bioWaInp" placeholder="+919876543210" oninput="updateMiniWebPreview()" /></div>
                 <div><label>YouTube / Website URL</label><input id="bioYtInp" placeholder="https://youtube.com/@..." oninput="updateMiniWebPreview()" /></div>
@@ -658,7 +1215,7 @@
               </div>
             </div>
 
-            <div class="mob-compact-2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px">
+            <div class="template-grid-3 mob-compact-2">
               <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
                 <div>
                   <span class="pill live">Comment</span>
@@ -698,6 +1255,14 @@
                   <p class="muted" style="margin:0 0 12px;font-size:13px">Gift users who reply to Stories.</p>
                 </div>
                 <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('storygift')">Use →</button>
+              </div>
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <span class="pill live">Comment</span>
+                  <h3 style="margin:8px 0 4px">E-Com Product + Coupon</h3>
+                  <p class="muted" style="margin:0 0 12px;font-size:13px">Send shop link + discount code in DM.</p>
+                </div>
+                <button class="btn-ghost" style="width:100%" onclick="applyFlowTemplate('ecom')">Use →</button>
               </div>
             </div>
           </div>
@@ -1010,7 +1575,7 @@
             </div>
 
             <div id="couponApplyWrap" style="margin-top:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-              <input id="promoCodeInput" placeholder="Promo code (e.g. ROHAN20)" style="max-width:260px;text-transform:uppercase" />
+              <input id="promoCodeInput" placeholder="Promo code (e.g. LAUNCH20)" style="max-width:260px;text-transform:uppercase" />
               <button class="btn-ghost" onclick="applyPromoCode()">Apply Code</button>
               <span id="promoStatus" class="muted" style="font-size:12px"></span>
             </div>
@@ -1215,7 +1780,7 @@
       </div>
       <div id="authNameWrap" class="hidden">
         <label>Your Name</label>
-        <input id="authName" placeholder="e.g. Pradeep" />
+        <input id="authName" placeholder="Your full name" />
       </div>
       <div id="authPhoneWrap" class="hidden">
         <label>WhatsApp / Mobile Number</label>
@@ -1262,6 +1827,7 @@
         btn.classList.toggle('active', btn.dataset.tab === name);
       });
       document.getElementById('pageTitle').textContent = TAB_TITLES[name] || 'Flow';
+      window.scrollTo({ top: 0, behavior: 'instant' });
       if (name === 'demo') startDemoLoop();
       else stopDemoLoop();
       if (name === 'admin') loadAdminOverview();
@@ -1382,16 +1948,24 @@
       billingCycle = cycle === 'annual' ? 'annual' : 'monthly';
       document.getElementById('billMonthlyBtn')?.classList.toggle('active', billingCycle === 'monthly');
       document.getElementById('billAnnualBtn')?.classList.toggle('active', billingCycle === 'annual');
+      document.getElementById('pubBillMonthlyBtn')?.classList.toggle('active', billingCycle === 'monthly');
+      document.getElementById('pubBillAnnualBtn')?.classList.toggle('active', billingCycle === 'annual');
       const proP = Number(state.settings?.proPriceInr || 699);
       const agP = Number(state.settings?.agencyPriceInr || 2499);
-      const proTitle = document.getElementById('planProTitle');
-      const agTitle = document.getElementById('planAgencyTitle');
-      if (proTitle) proTitle.innerHTML = billingCycle === 'annual'
+      const proHtml = billingCycle === 'annual'
         ? `<span class="price-strike">₹${proP * 12}</span>₹${proP * 10}<span class="muted" style="font-size:14px;font-weight:600">/yr</span>`
         : `<span class="price-strike">₹${state.settings?.proStrikeInr || 1199}</span>₹${proP}<span class="muted" style="font-size:14px;font-weight:600">/mo</span>`;
-      if (agTitle) agTitle.innerHTML = billingCycle === 'annual'
+      const agHtml = billingCycle === 'annual'
         ? `<span class="price-strike">₹${agP * 12}</span>₹${agP * 10}<span class="muted" style="font-size:14px;font-weight:600">/yr</span>`
         : `<span class="price-strike">₹${state.settings?.agencyStrikeInr || 2999}</span>₹${agP}<span class="muted" style="font-size:14px;font-weight:600">/mo</span>`;
+      const proTitle = document.getElementById('planProTitle');
+      const agTitle = document.getElementById('planAgencyTitle');
+      if (proTitle) proTitle.innerHTML = proHtml;
+      if (agTitle) agTitle.innerHTML = agHtml;
+      const pubPro = document.getElementById('pubProPrice');
+      const pubAg = document.getElementById('pubAgencyPrice');
+      if (pubPro) pubPro.innerHTML = proHtml;
+      if (pubAg) pubAg.innerHTML = agHtml;
     }
 
     async function importFlowsCsv(input) {
@@ -1427,6 +2001,16 @@
     }
 
     async function startCheckout(plan) {
+      if (!currentUser) {
+        setAuthMode('register');
+        openAuthModal();
+        const errEl = document.getElementById('authError');
+        if (errEl) {
+          errEl.style.color = 'var(--primary)';
+          errEl.textContent = 'Create your free Flow account to start your 14-day Pro trial or upgrade!';
+        }
+        return;
+      }
       const statusEl = document.getElementById('billingStatus');
       statusEl.textContent = 'Starting checkout...';
       const res = await fetch('/api/billing/create-order', {
@@ -1507,6 +2091,12 @@
     }
 
     function updateAuthUI() {
+      const pubSite = document.getElementById('publicWebsite');
+      const appShell = document.getElementById('appShell');
+      if (pubSite && appShell) {
+        pubSite.classList.toggle('hidden', Boolean(currentUser));
+        appShell.classList.toggle('hidden', !currentUser);
+      }
       const badge = document.getElementById('userBadge');
       const authBtn = document.getElementById('authBtn');
       const logoutBtn = document.getElementById('logoutBtn');
@@ -2443,7 +3033,8 @@
     }
     function renderDemoScene() {
       const stage = document.getElementById('demoStage');
-      const vUrl = (state.settings?.demoVideoUrl || '').trim();
+      const rawUrl = (state.settings?.demoVideoUrl || '').trim();
+      const vUrl = rawUrl.includes('Du5WJjcS7GM') ? '' : rawUrl;
       const hasCustom = Boolean(vUrl);
       document.getElementById('demoControlsTop')?.classList.toggle('hidden', hasCustom);
       document.getElementById('demoProgressWrap')?.classList.toggle('hidden', hasCustom);
@@ -2745,6 +3336,133 @@
         errEl.textContent = 'Create your free Flow account (or Sign In) first to connect Instagram!';
       }
     }
+
+    // --- PUBLIC WEBSITE INTERACTIVE WIDGETS ---
+    function openAuthAs(mode) {
+      setAuthMode(mode === 'register' ? 'register' : 'login');
+      const errEl = document.getElementById('authError');
+      if (errEl) errEl.textContent = '';
+      openAuthModal();
+    }
+
+    const HERO_DEMO_SCENARIOS = {
+      LINK: {
+        reply: 'Sent the exact Reel link to your DM!',
+        dm: 'Hey @arjun! Tap below to grab the Notion AI Toolkit link:',
+        cta: 'Open AI Toolkit Link'
+      },
+      PRICE: {
+        reply: 'Just DMed you the full pricing & offer details!',
+        dm: 'Hey @arjun! Here is our Creator Batch fee + early-bird link:',
+        cta: 'View Pricing & Join'
+      },
+      GUIDE: {
+        reply: 'Check your inbox — sent the free PDF guide!',
+        dm: 'Hey @arjun! First tap Follow so you don’t miss part 2, then open your PDF:',
+        cta: 'Download Free PDF'
+      }
+    };
+
+    function setHeroDemo(kw, btnEl) {
+      document.querySelectorAll('.site-chip').forEach((b) => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      const key = String(kw || 'LINK').trim().toUpperCase();
+      const sc = HERO_DEMO_SCENARIOS[key] || {
+        reply: `Sent your "${key}" link in DM!`,
+        dm: `Hey @arjun! Thanks for commenting "${key}". Here is your direct link:`,
+        cta: 'Open Link'
+      };
+      const el = document.getElementById('heroDemoThread');
+      if (!el) return;
+      el.innerHTML = `
+        <div class="site-bubble-in anim-slide"><b>@arjun.creates</b> commented on your Reel: <strong>${escapeHtml(key)}</strong></div>
+        <div class="site-bubble-out anim-pop"><b>Public Reply (1.4s):</b> ${escapeHtml(sc.reply)}</div>
+        <div class="site-bubble-out anim-pop-2" style="background:#1e1b4b;border:1px solid #4f46e5">
+          <div><b>Instagram DM Sent:</b> ${escapeHtml(sc.dm)}</div>
+          <span class="site-cta-pill">${escapeHtml(sc.cta)} &rarr;</span>
+        </div>`;
+    }
+
+    function runCustomHeroDemo() {
+      const inp = document.getElementById('heroDemoInput');
+      const val = (inp?.value || '').trim();
+      if (!val) return;
+      setHeroDemo(val, null);
+    }
+
+    const PUBLIC_USE_CASES = {
+      creators: {
+        badge: 'Reels & Creators',
+        title: 'Turn viral Reel views into loyal followers',
+        desc: 'Ask viewers to comment a simple keyword like LINK or TOOL. Flow replies publicly (boosting Reel engagement), checks if they follow you via Follow-Gate, and delivers the link.',
+        stats: ['2 sec average DM reply', 'Follow-Gate on Mobile & Laptop', 'Unlimited Reels on Creator Pro']
+      },
+      coaches: {
+        badge: 'Coaches & Course Creators',
+        title: 'Capture qualified WhatsApp & Email leads inside DMs',
+        desc: 'Send webinar invites, workshop details, or Cal.com booking links automatically — and collect their WhatsApp number or Email right inside the chat without any third-party form.',
+        stats: ['Built-in Lead Capture', '1-Click CSV Export', 'Automated Follow-up Reminders']
+      },
+      d2c: {
+        badge: 'D2C & E-Commerce Brands',
+        title: 'Answer product price comments & send checkout links 24/7',
+        desc: 'Never lose a late-night shopper waiting for a manual reply. Trigger product pages and discount codes from Reel comments and Story replies.',
+        stats: ['Product + Coupon Code DMs', 'Story Reply Rewards', 'Zero Missed Orders at Night']
+      },
+      agencies: {
+        badge: 'Marketing Agencies',
+        title: 'Run client Comment-to-DM funnels under one roof',
+        desc: 'Manage multiple brand accounts, use AI reply drafting, and get priority support — backed by our team at HanCreative (hancreative.in).',
+        stats: ['Multi-Account Ready', 'AI Sales & Lead Closer', 'Priority Support']
+      }
+    };
+
+    function setPublicUseCase(key, btnEl) {
+      if (btnEl) {
+        btnEl.parentElement.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+        btnEl.classList.add('active');
+      }
+      const uc = PUBLIC_USE_CASES[key] || PUBLIC_USE_CASES.creators;
+      const box = document.getElementById('publicUseCaseCard');
+      if (!box) return;
+      box.innerHTML = `
+        <span class="pill live" style="margin-bottom:10px">${escapeHtml(uc.badge)}</span>
+        <h3 style="margin:6px 0 10px;font-size:22px">${escapeHtml(uc.title)}</h3>
+        <p style="color:#475569;font-size:15px;line-height:1.65;margin:0 0 16px">${escapeHtml(uc.desc)}</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          ${uc.stats.map((s) => `<span class="pill" style="background:#eef2ff;color:var(--primary);border-color:#c7d2fe">&#10003; ${escapeHtml(s)}</span>`).join('')}
+        </div>`;
+    }
+
+    async function submitPublicContact() {
+      const name = document.getElementById('pubContactName')?.value.trim();
+      const email = document.getElementById('pubContactEmail')?.value.trim();
+      const msg = document.getElementById('pubContactMsg')?.value.trim();
+      const status = document.getElementById('pubContactStatus');
+      if (!name || !email || !msg) {
+        if (status) { status.style.color = 'var(--danger)'; status.textContent = 'Please fill in your name, email, and message.'; }
+        return;
+      }
+      if (status) { status.style.color = 'var(--muted)'; status.textContent = 'Sending...'; }
+      try {
+        const res = await fetch('/api/tickets', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, subject: 'Website Inquiry', message: msg })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          if (status) { status.style.color = 'var(--green)'; status.textContent = 'Message sent! Our team will reply to ' + email + ' within 24 hours.'; }
+          document.getElementById('pubContactMsg').value = '';
+        } else {
+          if (status) { status.style.color = 'var(--danger)'; status.textContent = data.error || 'Could not send message right now.'; }
+        }
+      } catch {
+        if (status) { status.style.color = 'var(--danger)'; status.textContent = 'Network error. Please email flow@hancreative.in.'; }
+      }
+    }
+
+    setHeroDemo('LINK');
+    setPublicUseCase('creators');
   </script>
 
   <div id="visualEditBar" class="hidden">
