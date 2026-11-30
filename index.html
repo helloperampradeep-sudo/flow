@@ -1699,7 +1699,7 @@
             <p class="muted" style="margin-top:0">Give any email free Pro or Agency access for exact days (7, 15, 30, 90, etc.).</p>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end">
               <div><label>User Email</label><input id="grantEmail" type="email" placeholder="influencer@gmail.com" /></div>
-              <div><label>Plan</label><select id="grantPlan"><option value="pro">Creator Pro</option><option value="agency">Agency (5 IG)</option></select></div>
+              <div><label>Plan</label><select id="grantPlan"><option value="creator">Creator (₹399)</option><option value="pro" selected>Pro + Smart Closer (₹799)</option><option value="agency">Agency (5 IG)</option></select></div>
               <div><label>Free Days</label><input id="grantDays" type="number" value="30" min="1" max="3650" /></div>
               <button class="btn" onclick="grantFreeAccess()">Grant Free Access ✓</button>
             </div>
@@ -1719,7 +1719,11 @@
               </div>
               <div>
                 <div class="row">
-                  <div style="flex:1"><label>Pro Price (₹)</label><input id="cmsProPrice" type="number" /></div>
+                  <div style="flex:1"><label>Creator Price (₹)</label><input id="cmsCreatorPrice" type="number" /></div>
+                  <div style="flex:1"><label>Creator Strike (₹)</label><input id="cmsCreatorStrike" type="number" /></div>
+                </div>
+                <div class="row">
+                  <div style="flex:1"><label>Pro + Closer Price (₹)</label><input id="cmsProPrice" type="number" /></div>
                   <div style="flex:1"><label>Pro Strike (₹)</label><input id="cmsProStrike" type="number" /></div>
                 </div>
                 <div class="row">
@@ -2201,7 +2205,7 @@
           if (currentUser.planEndDate) {
             const daysLeft = Math.max(0, Math.ceil((new Date(currentUser.planEndDate).getTime() - Date.now()) / 86400000));
             const expDate = new Date(currentUser.planEndDate).toLocaleDateString('en-IN');
-            const pLabel = currentUser.plan === 'agency' ? 'Agency Plan' : (currentUser.priceInr === 0 ? 'Pro Trial' : 'Creator Pro');
+            const pLabel = currentUser.plan === 'agency' ? 'Agency Plan' : currentUser.plan === 'creator' ? 'Creator Plan' : (currentUser.priceInr === 0 ? 'Pro Trial' : 'Pro + Smart Closer');
             document.getElementById('trialBarText').textContent = `⏳ ${pLabel}: ${daysLeft} day${daysLeft === 1 ? '' : 's'} left (expires ${expDate})`;
           } else if (currentUser.plan === 'free') {
             const used = currentUser.dmsThisMonth || 0;
@@ -2381,6 +2385,8 @@
         if (document.getElementById('cmsBanner')) document.getElementById('cmsBanner').value = state.settings.announcementBanner || '';
         document.getElementById('cmsDemoUrl').value = state.settings.demoVideoUrl || '';
         document.getElementById('cmsSupportEmail').value = state.settings.supportEmail || 'flow@hancreative.in';
+        if (document.getElementById('cmsCreatorPrice')) document.getElementById('cmsCreatorPrice').value = Number(state.settings?.creatorPriceInr || 399);
+        if (document.getElementById('cmsCreatorStrike')) document.getElementById('cmsCreatorStrike').value = Number(state.settings?.creatorStrikeInr || 699);
         document.getElementById('cmsProPrice').value = proP;
         document.getElementById('cmsProStrike').value = proS;
         document.getElementById('cmsAgencyPrice').value = agP;
@@ -2892,6 +2898,8 @@
         announcementBanner: document.getElementById('cmsBanner')?.value || '',
         demoVideoUrl: document.getElementById('cmsDemoUrl').value.trim(),
         supportEmail: document.getElementById('cmsSupportEmail').value.trim(),
+        creatorPriceInr: Number(document.getElementById('cmsCreatorPrice')?.value || 399),
+        creatorStrikeInr: Number(document.getElementById('cmsCreatorStrike')?.value || 699),
         proPriceInr: Number(document.getElementById('cmsProPrice').value),
         proStrikeInr: Number(document.getElementById('cmsProStrike').value),
         agencyPriceInr: Number(document.getElementById('cmsAgencyPrice').value),

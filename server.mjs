@@ -1234,7 +1234,7 @@ const server = http.createServer(async (req, res) => {
       if (!admin || admin.role !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
       const body = await readBody(req);
       const email = String(body.email || '').trim().toLowerCase();
-      const plan = body.plan === 'agency' ? 'agency' : 'pro';
+      const plan = body.plan === 'agency' ? 'agency' : body.plan === 'creator' ? 'creator' : 'pro';
       const days = Math.max(1, Math.min(3650, Number(body.days || 30)));
       if (!email) return sendJson(res, 400, { error: 'Valid email is required.' });
       const now = new Date();
@@ -1284,10 +1284,12 @@ const server = http.createServer(async (req, res) => {
         brandName: body.brandName ?? db.settings.brandName ?? 'Flow',
         heroTitle: body.heroTitle ?? db.settings.heroTitle,
         heroSubtitle: body.heroSubtitle ?? db.settings.heroSubtitle,
-        proPriceInr: Number(body.proPriceInr || db.settings.proPriceInr || 699),
-        proStrikeInr: Number(body.proStrikeInr || db.settings.proStrikeInr || 1199),
+        creatorPriceInr: Number(body.creatorPriceInr || db.settings.creatorPriceInr || 399),
+        creatorStrikeInr: Number(body.creatorStrikeInr || db.settings.creatorStrikeInr || 699),
+        proPriceInr: Number(body.proPriceInr || db.settings.proPriceInr || 799),
+        proStrikeInr: Number(body.proStrikeInr || db.settings.proStrikeInr || 1299),
         agencyPriceInr: Number(body.agencyPriceInr || db.settings.agencyPriceInr || 2499),
-        agencyStrikeInr: Number(body.agencyStrikeInr || db.settings.agencyStrikeInr || 2999),
+        agencyStrikeInr: Number(body.agencyStrikeInr || db.settings.agencyStrikeInr || 3999),
         supportEmail: body.supportEmail ?? db.settings.supportEmail ?? 'flow@hancreative.in',
         announcementBanner: body.announcementBanner ?? db.settings.announcementBanner ?? '',
         demoVideoUrl: body.demoVideoUrl ?? db.settings.demoVideoUrl ?? '',
