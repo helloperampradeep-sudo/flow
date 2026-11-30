@@ -1540,9 +1540,18 @@
       if (document.getElementById('openBioLinkBtn')) document.getElementById('openBioLinkBtn').href = bioUrl;
       const tb = document.getElementById('trialBar');
       if (tb) {
-        if (currentUser && currentUser.plan === 'pro' && currentUser.priceInr === 0 && currentUser.planEndDate) {
-          const daysLeft = Math.max(0, Math.ceil((new Date(currentUser.planEndDate).getTime() - Date.now()) / 86400000));
-          document.getElementById('trialBarText').textContent = `⏳ Pro Trial: ${daysLeft} day${daysLeft === 1 ? '' : 's'} left — Upgrade to keep unlimited DMs & Follow-Gate`;
+        if (currentUser && currentUser.role !== 'admin') {
+          if (currentUser.planEndDate) {
+            const daysLeft = Math.max(0, Math.ceil((new Date(currentUser.planEndDate).getTime() - Date.now()) / 86400000));
+            const expDate = new Date(currentUser.planEndDate).toLocaleDateString('en-IN');
+            const pLabel = currentUser.plan === 'agency' ? 'Agency Plan' : (currentUser.priceInr === 0 ? 'Pro Trial' : 'Creator Pro');
+            document.getElementById('trialBarText').textContent = `⏳ ${pLabel}: ${daysLeft} day${daysLeft === 1 ? '' : 's'} left (expires ${expDate})`;
+          } else if (currentUser.plan === 'free') {
+            const used = currentUser.dmsThisMonth || 0;
+            document.getElementById('trialBarText').textContent = `Free Plan: ${used} / 100 DMs used this month`;
+          } else {
+            document.getElementById('trialBarText').textContent = `${String(currentUser.plan || 'Pro').toUpperCase()} Plan Active ✓`;
+          }
           tb.classList.remove('hidden');
         } else {
           tb.classList.add('hidden');

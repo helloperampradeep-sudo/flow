@@ -756,9 +756,15 @@ const server = http.createServer(async (req, res) => {
         // Handle "I Followed — Send Link" button taps (messaging_postbacks)
         for (const msgEvent of entry.messaging || []) {
           const postbackPayload = msgEvent.postback?.payload || '';
+          const rawMsgText = String(msgEvent.message?.text || '').trim().toLowerCase();
+          const isTextFollowCheck = !postbackPayload && /^(followed|i followed|done)$/i.test(rawMsgText) && !msgEvent.message?.is_echo;
           const senderId = msgEvent.sender?.id;
-          if (postbackPayload.startsWith('CHECK_FOLLOW_') && senderId) {
-            const ruleId = postbackPayload.replace('CHECK_FOLLOW_', '');
+          if ((postbackPayload.startsWith('CHECK_FOLLOW_') || isTextFollowCheck) && senderId) {
+            let ruleId = postbackPayload.startsWith('CHECK_FOLLOW_') ? postbackPayload.replace('CHECK_FOLLOW_', '') : '';
+            if (!ruleId && isTextFollowCheck) {
+              const recentFg = (db.logs || []).find((l) => l.status === 'follow_gate_sent' && (!matchedOwner || l.userId === matchedOwner.id));
+              ruleId = recentFg?.ruleId || (db.rules.find((r) => r.followGateEnabled && r.active && (!matchedOwner || r.userId === matchedOwner.id))?.id || '');
+            }
             const rule = db.rules.find((r) => r.id === ruleId) || db.rules[0];
             if (rule && activeAccount.igAccessToken) {
               let isFollowing = true;
