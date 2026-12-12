@@ -34,6 +34,7 @@ const META_APP_ID = process.env.META_APP_ID || process.env.IG_APP_ID || '';
 const META_APP_SECRET = process.env.META_APP_SECRET || process.env.IG_APP_SECRET || '';
 const SESSION_DAYS = 14;
 const SECURITY_MIGRATION_ID = 'sec-2026-12-12';
+const ACCOUNT_PAUSE_MIGRATION_ID = 'acct-pause-2026-12-12';
 const IG_LOGIN_URL = process.env.IG_LOGIN_URL || '';
 const APP_BASE_URL = process.env.APP_BASE_URL || 'https://flow.hancreative.in';
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
@@ -221,7 +222,7 @@ function prepareDb(db) {
     if (!Array.isArray(db[k])) db[k] = [];
   }
   if (!Array.isArray(db.deletionRequests)) db.deletionRequests = [];
-  for (const k of ['processedEvents', 'sendLedger', 'dmMemories', 'otpCodes']) {
+  for (const k of ['processedEvents', 'sendLedger', 'dmMemories', 'otpCodes', 'pendingOrders']) {
     if (!db[k] || typeof db[k] !== 'object' || Array.isArray(db[k])) db[k] = {};
   }
   if (!db.users.length) db.users = structuredClone(DEFAULT_DB.users);
@@ -242,6 +243,12 @@ function prepareDb(db) {
     db.settings.sessionEpoch = Date.now();     // invalidates every session issued before the fix
     db.otpCodes = {};
     db.migrations.push(SECURITY_MIGRATION_ID);
+  }
+  if (!db.migrations.includes(ACCOUNT_PAUSE_MIGRATION_ID)) {
+    // Every account connected before the fix keeps its automation paused until its owner reconnects
+    // Instagram (new token) and the admin re-activates it. Accounts connected after the fix are unaffected.
+    for (const u of db.users) if (u.igAccessToken || u.igBusinessAccountId) u.automationPaused = true;
+    db.migrations.push(ACCOUNT_PAUSE_MIGRATION_ID);
   }
   if (typeof db.settings.automationPaused !== 'boolean') db.settings.automationPaused = true;
   if (typeof db.settings.dmAutomationEnabled !== 'boolean') db.settings.dmAutomationEnabled = false;
@@ -769,7 +776,7 @@ async function processAutomation(db, { username, commentText, isFollower = null,
     : matchRule(scopedRules, commentText, mediaId, triggerType, features.smartFuzzy !== false);
 
   if (!rule) {
-    if (capturedNewLead && triggerType === 'dm' && !db.settings.automationPaused) {
+    if (capturedNewLead && triggerType === 'dm' && !db.settings.automationPaused && !db.users.find((u) => u.id === targetUserId)?.automationPaused) {
       const ackText = `Thank you ${cleanUser}! ✅ We've saved your contact details — our team will reach out shortly!`;
       const activeToken = targetAccount?.igAccessToken;
       if (activeToken && senderId) {
@@ -881,8 +888,8 @@ async function processAutomation(db, { username, commentText, isFollower = null,
     return { matched: true, duplicate: true, rule, log: logEntry };
   }
 
-  // Global safety switch: while paused, events are recorded but nothing is sent.
-  if (db.settings.automationPaused) {
+  // Safety switches (global or this account): while paused, events are recorded but nothing is sent.
+  if (db.settings.automationPaused || owner?.automationPaused) {
     logEntry.status = 'paused_not_sent';
     pushLog(db, logEntry);
     saveDb(db);
@@ -983,7 +990,7 @@ async function runFollowUps() {
   for (const f of due) {
     if (now - f.createdAt > 23 * 3600 * 1000) continue;
     const owner = db.users.find((u) => u.id === f.ownerId);
-    if (!owner?.igAccessToken || owner.igTokenStatus === 'invalid') continue;
+    if (!owner?.igAccessToken || owner.igTokenStatus === 'invalid' || owner.automationPaused) continue;
     const rule = db.rules.find((r) => r.id === f.ruleId && r.userId === f.ownerId);
     const r = await sendInstagramGraphReply({
       accessToken: owner.igAccessToken,
@@ -1062,7 +1069,7 @@ async function handleFollowCheck(db, { owner, account, rule, senderId, source })
     saveDb(db);
     return logEntry;
   }
-  if (db.settings.automationPaused) {
+  if (db.settings.automationPaused || owner.automationPaused) {
     logEntry.status = 'paused_not_sent';
     pushLog(db, logEntry);
     saveDb(db);
@@ -1602,6 +1609,15 @@ const server = http.createServer(async (req, res) => {
       user.igConnectedAt = new Date().toISOString();
       user.igTokenStatus = 'ok';
       user.igTokenError = '';
+      // Only one Flow account may hold a given Instagram account: older connections to it are cleared.
+      for (const other of db.users) {
+        if (other !== user && igAccountId && String(other.igBusinessAccountId) === String(igAccountId)) {
+          other.igAccessToken = ''; other.igConnected = false; other.igBusinessAccountId = ''; other.igUsername = '';
+        }
+      }
+      if (user.role !== 'admin' && igAccountId && String(db.settings.igBusinessAccountId) === String(igAccountId)) {
+        db.settings.igAccessToken = ''; db.settings.igBusinessAccountId = ''; db.settings.igUsername = '';
+      }
       grantIgTrialIfEligible(db, user, igAccountId);
       if (user.role === 'admin') {
         db.settings.igAccessToken = activeToken;
@@ -2204,6 +2220,8 @@ const server = http.createServer(async (req, res) => {
         });
         const sub = await sResp.json();
         if (sResp.ok && sub.id) {
+          db.pendingOrders[sub.id] = { kind: 'subscription', userId: user.id, plan, billingCycle, amountInr, couponCode: '', createdAt: Date.now() };
+          saveDb(db);
           return sendJson(res, 200, { keyId: rzpKey, subscriptionId: sub.id, plan, amountInr, couponCode: '' });
         }
       }
@@ -2219,6 +2237,10 @@ const server = http.createServer(async (req, res) => {
       });
       const order = await rResp.json();
       if (!rResp.ok) return sendJson(res, 400, { error: order.error?.description || 'Razorpay order failed' });
+      // Remember what this order is for: plan and amount are taken from here at verification, never from the browser.
+      db.pendingOrders[order.id] = { kind: 'order', userId: user.id, plan, billingCycle, amountInr, couponCode: appliedCoupon, createdAt: Date.now() };
+      for (const [k, v] of Object.entries(db.pendingOrders)) if (Date.now() - (v.createdAt || 0) > 7 * 86400000) delete db.pendingOrders[k];
+      saveDb(db);
       return sendJson(res, 200, { keyId: rzpKey, order, plan, amountInr, couponCode: appliedCoupon });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
@@ -2231,50 +2253,63 @@ const server = http.createServer(async (req, res) => {
       const user = getSessionUser(req, db);
       if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
       const body = await readBody(req);
-      const { razorpay_order_id, razorpay_subscription_id, razorpay_payment_id, razorpay_signature, plan } = body;
+      const { razorpay_order_id, razorpay_subscription_id, razorpay_payment_id, razorpay_signature } = body;
+      const rzpKey = db.settings.razorpayKeyId || RAZORPAY_KEY_ID;
       const rzpSecret = db.settings.razorpayKeySecret || RAZORPAY_KEY_SECRET;
+      if (!rzpSecret || !razorpay_payment_id || !razorpay_signature) return sendJson(res, 400, { error: 'Invalid payment details.' });
+      const refId = String(razorpay_subscription_id || razorpay_order_id || '');
+      const pending = db.pendingOrders[refId];
+      if (!pending || pending.userId !== user.id) return sendJson(res, 400, { error: 'Unknown order. Please contact support.' });
       const signPayload = razorpay_subscription_id
         ? `${razorpay_payment_id}|${razorpay_subscription_id}`
         : `${razorpay_order_id}|${razorpay_payment_id}`;
-      const expected = crypto
-        .createHmac('sha256', rzpSecret)
-        .update(signPayload)
-        .digest('hex');
-      if (expected !== razorpay_signature) {
+      const expected = crypto.createHmac('sha256', rzpSecret).update(signPayload).digest('hex');
+      if (!safeEqual(expected, razorpay_signature)) {
         return sendJson(res, 400, { error: 'Invalid payment signature.' });
       }
-      const nextPlan = plan === 'agency' ? 'agency' : plan === 'creator' ? 'creator' : 'pro';
-      const billingCycle = body.billingCycle === 'annual' ? 'annual' : 'monthly';
-      let paidAmt = nextPlan === 'agency'
-        ? Number(db.settings.agencyPriceInr || PLAN_PRICES.agency)
-        : nextPlan === 'creator'
-        ? Number(db.settings.creatorPriceInr || PLAN_PRICES.creator)
-        : Number(db.settings.proPriceInr || PLAN_PRICES.pro);
-      if (billingCycle === 'annual') paidAmt = paidAmt * 10;
-      const cCode = String(body.couponCode || '').trim().toUpperCase();
-      if (cCode) {
-        const coupon = (db.coupons || []).find((c) => c.code === cCode && c.active);
+      if (db.payments.some((p) => p.id === razorpay_payment_id)) {
+        return sendJson(res, 409, { error: 'This payment was already applied.' });
+      }
+      // Confirm with Razorpay that the payment really succeeded for this order and amount.
+      const auth = Buffer.from(`${rzpKey}:${rzpSecret}`).toString('base64');
+      const pResp = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpay_payment_id)}`, {
+        headers: { Authorization: `Basic ${auth}` },
+        signal: AbortSignal.timeout(15000)
+      });
+      const payment = await pResp.json().catch(() => ({}));
+      const statusOk = ['captured', 'authorized'].includes(payment.status);
+      const orderOk = pending.kind === 'subscription' || payment.order_id === razorpay_order_id;
+      const amountOk = pending.kind === 'subscription' || Number(payment.amount) === Number(pending.amountInr) * 100;
+      if (!pResp.ok || !statusOk || !orderOk || !amountOk) {
+        return sendJson(res, 400, { error: 'Payment could not be confirmed with Razorpay. If money was debited, contact support with your payment ID.' });
+      }
+      const nextPlan = pending.plan;
+      const paidAmt = Number(pending.amountInr);
+      if (pending.couponCode) {
+        const coupon = db.coupons.find((c) => c.code === pending.couponCode);
         if (coupon) {
-          const disc = coupon.type === 'flat'
-            ? Math.min(paidAmt - 1, Number(coupon.value || 0))
-            : Math.round((paidAmt * Math.min(95, Number(coupon.value || 0))) / 100);
-          paidAmt = Math.max(1, paidAmt - disc);
           coupon.uses = (coupon.uses || 0) + 1;
           coupon.revenueInr = (coupon.revenueInr || 0) + paidAmt;
         }
       }
-      const now = new Date();
+      const now = Date.now();
+      // Renewal of the same plan extends from the current end date.
+      const currentEnd = user.plan === nextPlan && user.planEndDate ? new Date(user.planEndDate).getTime() : 0;
+      const startFrom = Math.max(now, currentEnd || 0);
       user.plan = nextPlan;
       user.priceInr = paidAmt;
-      user.planStartDate = now.toISOString();
-      user.planEndDate = new Date(now.getTime() + (billingCycle === 'annual' ? 365 : 30) * 86400000).toISOString();
-      db.payments = db.payments || [];
+      user.planStartDate = new Date(now).toISOString();
+      user.planEndDate = new Date(startFrom + (pending.billingCycle === 'annual' ? 365 : 30) * 86400000).toISOString();
+      delete db.pendingOrders[refId];
       db.payments.unshift({
         id: razorpay_payment_id,
+        orderId: refId,
         userId: user.id,
         email: user.email,
         plan: nextPlan,
+        billingCycle: pending.billingCycle,
         amountInr: paidAmt,
+        razorpayStatus: payment.status,
         createdAt: new Date().toISOString()
       });
       saveDb(db);
@@ -2802,7 +2837,8 @@ const server = http.createServer(async (req, res) => {
       pendingFollowUps: db.pendingFollowUps.length,
       processedEvents: Object.keys(db.processedEvents).length,
       lastWebhookRejects: db.webhookRejects.slice(0, 5),
-      connectedAccounts: db.users.filter((u) => u.igAccessToken).map((u) => ({ user: u.id, ig: u.igUsername, tokenStatus: u.igTokenStatus || 'unknown', connectedAt: u.igConnectedAt })),
+      databaseHost: (() => { try { const h = new URL(DATABASE_URL).hostname; return h.split('.').slice(-3).join('.'); } catch { return ''; } })(),
+      connectedAccounts: db.users.filter((u) => u.igAccessToken).map((u) => ({ user: u.id, name: u.name, ig: u.igUsername, tokenStatus: u.igTokenStatus || 'unknown', connectedAt: u.igConnectedAt, paused: Boolean(u.automationPaused) })),
       recentLogs
     });
   }
@@ -2813,7 +2849,13 @@ const server = http.createServer(async (req, res) => {
       const admin = getSessionUser(req, db);
       if (!admin || admin.role !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
       const body = await readBody(req);
-      if (typeof body.automationPaused === 'boolean') db.settings.automationPaused = body.automationPaused;
+      if (typeof body.automationPaused === 'boolean' && !body.userId) db.settings.automationPaused = body.automationPaused;
+      if (body.userId && typeof body.accountPaused === 'boolean') {
+        const target = db.users.find((u) => u.id === String(body.userId));
+        if (!target) return sendJson(res, 404, { error: 'User not found.' });
+        if (!body.accountPaused && target.igTokenStatus === 'invalid') return sendJson(res, 400, { error: 'Reconnect Instagram first (token invalid).' });
+        target.automationPaused = body.accountPaused;
+      }
       // Inbound DM automation can only be switched on deliberately with an explicit confirmation phrase.
       if (body.dmAutomationEnabled === false) db.settings.dmAutomationEnabled = false;
       if (body.dmAutomationEnabled === true && body.confirm === 'ENABLE DM AUTOMATION') db.settings.dmAutomationEnabled = true;
