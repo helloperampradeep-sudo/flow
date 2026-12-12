@@ -1686,6 +1686,13 @@
 
         <!-- 8. ADMIN & REVENUE -->
         <section id="tab-admin" class="hidden">
+          <div class="card" id="automationSafetyCard" style="margin-bottom:14px">
+            <div class="stat-label">Live automation safety switch</div>
+            <div id="automationStatus" class="muted" style="margin:6px 0 10px">Loading…</div>
+            <button class="btn-ghost" onclick="setAutomationPaused(true)">Pause all sending</button>
+            <button class="btn-ghost" onclick="setAutomationPaused(false)">Resume comment &amp; story automation</button>
+            <div class="muted" style="margin-top:8px;font-size:12px">Inbound DM automation stays OFF until it is separately approved.</div>
+          </div>
           <div class="grid-4">
             <div class="card"><div class="stat-label">Total Users</div><div class="stat-val" id="admTotalUsers">0</div></div>
             <div class="card"><div class="stat-label">Total Logins</div><div class="stat-val" id="admTotalLogins">0</div></div>
@@ -1949,8 +1956,8 @@
       document.getElementById('authTitle').textContent =
         mode === 'login' ? 'Sign In to Flow' : mode === 'register' ? 'Create Free Account' : 'Reset Password';
       document.getElementById('authNameWrap').classList.toggle('hidden', mode !== 'register');
-      document.getElementById('authPhoneWrap').classList.toggle('hidden', mode === 'login');
-      const showOtp = mode === 'register' && Boolean(state.settings?.otpRequired);
+      document.getElementById('authPhoneWrap').classList.toggle('hidden', mode !== 'register');
+      const showOtp = (mode === 'register' || mode === 'reset') && Boolean(state.settings?.otpRequired);
       document.getElementById('sendOtpBtn')?.classList.toggle('hidden', !showOtp);
       document.getElementById('authOtpWrap')?.classList.toggle('hidden', !showOtp);
       document.getElementById('authPassLabel').textContent = mode === 'reset' ? 'New Password' : 'Password';
@@ -1968,7 +1975,7 @@
       errEl.textContent = 'Sending 6-digit OTP...';
       const res = await fetch('/api/auth/send-otp', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email })
+        body: JSON.stringify({ email, purpose: authMode === 'reset' ? 'reset' : 'register' })
       });
       const data = await res.json();
       if (!res.ok) { errEl.style.color = 'var(--danger)'; errEl.textContent = data.error || 'Could not send OTP.'; return; }
@@ -1985,7 +1992,7 @@
       if (authMode === 'reset') {
         const rRes = await fetch('/api/auth/reset-password', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, phone, newPassword: password })
+          body: JSON.stringify({ email, otp, newPassword: password })
         });
         const rData = await rRes.json();
         if (!rRes.ok) { document.getElementById('authError').textContent = rData.error || 'Reset failed'; return; }
@@ -3007,7 +3014,27 @@
     }
 
     let adminUsersCache = [];
+    async function loadAutomationStatus() {
+      const el = document.getElementById('automationStatus');
+      if (!el) return;
+      const r = await fetch('/api/admin/automation');
+      if (!r.ok) { el.textContent = 'Not available'; return; }
+      const d = await r.json();
+      el.innerHTML = (d.automationPaused ? '<b style="color:var(--danger)">PAUSED</b> – events are logged, nothing is sent.' : '<b style="color:var(--green)">LIVE</b> – comment &amp; story automations send DMs.')
+        + ' • DM automation: <b>' + (d.dmAutomationEnabled ? 'ON' : 'OFF') + '</b>'
+        + ' • Storage: <b>' + escapeHtml(d.storage) + '</b>'
+        + ' • Webhook signature check: <b>' + (d.webhookSecretConfigured ? 'ON' : 'NOT CONFIGURED') + '</b>'
+        + (d.connectedAccounts || []).map((a) => ' • @' + escapeHtml(a.ig || '?') + ' token: <b>' + escapeHtml(a.tokenStatus) + '</b>').join('');
+    }
+
+    async function setAutomationPaused(paused) {
+      if (!paused && !confirm('Resume live comment & story automation? Real DMs will be sent to people who comment.')) return;
+      await fetch('/api/admin/automation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ automationPaused: paused }) });
+      await loadAutomationStatus();
+    }
+
     async function loadAdminOverview() {
+      loadAutomationStatus();
       const res = await fetch('/api/admin/overview');
       if (!res.ok) return;
       const data = await res.json();
@@ -3097,11 +3124,13 @@
     }
 
     async function adminResetPw(userId) {
+      if (!confirm('Create a new random temporary password for this user? Their current sessions will end.')) return;
       const res = await fetch('/api/admin/users/' + userId + '/reset-password', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ newPassword: 'Flow1234' })
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({})
       });
       const data = await res.json();
-      if (res.ok) alert('Password reset to: ' + data.tempPassword);
+      if (res.ok) prompt('Temporary password (shown once - share privately, ask the user to change it):', data.tempPassword);
+      else alert(data.error || 'Reset failed');
     }
 
     const DEMO_SCENES = [
