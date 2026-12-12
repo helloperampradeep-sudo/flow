@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import dns from 'node:dns/promises';
+import net from 'node:net';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
@@ -10,11 +12,28 @@ const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT || 3456);
-const AUTH_SECRET = process.env.AUTH_SECRET || 'flow_secret_key_change_in_render';
+// SECURITY (12 Dec 2026): no hard-coded fallbacks. Without AUTH_SECRET a random per-boot secret is used
+// (sessions then end on every restart). Without a strong ADMIN_PASSWORD the admin login is disabled.
+const AUTH_SECRET = process.env.AUTH_SECRET && process.env.AUTH_SECRET.length >= 16
+  ? process.env.AUTH_SECRET
+  : crypto.randomBytes(32).toString('hex');
+if (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.length < 16) {
+  console.warn('WARNING: AUTH_SECRET missing/short - using a random per-boot secret. Set AUTH_SECRET in Render.');
+}
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'admin@hancreative.in').toLowerCase();
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+const WEAK_PASSWORDS = new Set(['admin123', 'demo123', 'flow1234', 'password', '12345678', 'admin@123']);
+const ADMIN_PASSWORD = (() => {
+  const p = String(process.env.ADMIN_PASSWORD || '');
+  if (p.length < 10 || WEAK_PASSWORDS.has(p.toLowerCase())) {
+    console.warn('WARNING: ADMIN_PASSWORD missing or weak - admin password login disabled until a strong one (10+ chars) is set in Render.');
+    return '';
+  }
+  return p;
+})();
 const META_APP_ID = process.env.META_APP_ID || process.env.IG_APP_ID || '';
 const META_APP_SECRET = process.env.META_APP_SECRET || process.env.IG_APP_SECRET || '';
+const SESSION_DAYS = 14;
+const SECURITY_MIGRATION_ID = 'sec-2026-12-12';
 const IG_LOGIN_URL = process.env.IG_LOGIN_URL || '';
 const APP_BASE_URL = process.env.APP_BASE_URL || 'https://flow.hancreative.in';
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
@@ -24,8 +43,68 @@ const DATABASE_URL = process.env.DATABASE_URL || '';
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
+// Salted scrypt password hashes: "scrypt$<salt hex>$<hash hex>". Legacy unsalted SHA-256 hashes
+// (exposed publicly before 12 Dec 2026) are NEVER accepted for login.
 function hashPassword(pw) {
-  return crypto.createHash('sha256').update(String(pw)).digest('hex');
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(String(pw), salt, 32, { N: 16384, r: 8, p: 1 });
+  return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
+}
+
+function verifyPassword(pw, stored) {
+  if (!stored || typeof stored !== 'string' || !stored.startsWith('scrypt$')) return false;
+  const [, saltHex, hashHex] = stored.split('$');
+  if (!saltHex || !hashHex) return false;
+  const expected = Buffer.from(hashHex, 'hex');
+  const actual = crypto.scryptSync(String(pw), Buffer.from(saltHex, 'hex'), expected.length, { N: 16384, r: 8, p: 1 });
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+}
+
+function safeEqual(a, b) {
+  const x = Buffer.from(String(a || ''));
+  const y = Buffer.from(String(b || ''));
+  return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y);
+}
+
+function randomPassword() {
+  return crypto.randomBytes(9).toString('base64url');
+}
+
+// Simple in-memory rate limiter (per key, sliding window)
+const rateBuckets = new Map();
+function rateLimited(key, max, windowMs) {
+  const now = Date.now();
+  const arr = (rateBuckets.get(key) || []).filter((t) => now - t < windowMs);
+  if (arr.length >= max) { rateBuckets.set(key, arr); return true; }
+  arr.push(now);
+  rateBuckets.set(key, arr);
+  if (rateBuckets.size > 5000) rateBuckets.clear();
+  return false;
+}
+
+function isPrivateIp(ip) {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split('.').map(Number);
+    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  }
+  const v = ip.toLowerCase();
+  return v === '::1' || v === '::' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80') || v.startsWith('::ffff:');
+}
+
+async function isPublicHost(hostname) {
+  if (!hostname || /^localhost$/i.test(hostname) || hostname.endsWith('.internal') || hostname.endsWith('.local')) return false;
+  try {
+    const addrs = await dns.lookup(hostname, { all: true });
+    return addrs.length > 0 && addrs.every((a) => !isPrivateIp(a.address));
+  } catch {
+    return false;
+  }
+}
+
+function clientIp(req) {
+  return String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '')
+    .split(',')[0].trim();
 }
 
 const PLAN_PRICES = {
@@ -42,7 +121,7 @@ const DEFAULT_DB = {
       id: 'usr_admin',
       name: 'Pradeep (Owner)',
       email: ADMIN_EMAIL,
-      passwordHash: hashPassword(ADMIN_PASSWORD),
+      passwordHash: ADMIN_PASSWORD ? hashPassword(ADMIN_PASSWORD) : '',
       role: 'admin',
       plan: 'owner_free',
       priceInr: 0,
@@ -53,7 +132,8 @@ const DEFAULT_DB = {
       id: 'usr_demo1',
       name: 'Aarav Creators',
       email: 'aarav@example.com',
-      passwordHash: hashPassword('demo123'),
+      passwordHash: '',
+      disabled: true,
       role: 'user',
       plan: 'pro',
       priceInr: 499,
@@ -64,7 +144,8 @@ const DEFAULT_DB = {
       id: 'usr_demo2',
       name: 'Growth Agency IN',
       email: 'team@growthagency.in',
-      passwordHash: hashPassword('demo123'),
+      passwordHash: '',
+      disabled: true,
       role: 'user',
       plan: 'agency',
       priceInr: 1999,
@@ -79,6 +160,8 @@ const DEFAULT_DB = {
     igBusinessAccountId: '',
     igUsername: '',
     mode: 'simulation',
+    automationPaused: true,
+    dmAutomationEnabled: false,
     planPriceInr: 399,
     heroTitle: 'Turn Instagram Comments into Instant DMs & Followers',
     heroSubtitle: 'Connect your Instagram once. Automatically reply to Reel comments, verify followers with Follow-Gate, and send your link 24/7.',
@@ -126,6 +209,59 @@ const DEFAULT_DB = {
 let pgPool = null;
 let dbCache = null;
 
+// Ensure collections exist and apply one-time security migration (12 Dec 2026).
+function prepareDb(db) {
+  db.settings = {
+    ...structuredClone(DEFAULT_DB.settings),
+    ...(db.settings || {}),
+    features: { ...DEFAULT_DB.settings.features, ...(db.settings?.features || {}) },
+    uiTexts: { ...(db.settings?.uiTexts || {}) }
+  };
+  for (const k of ['users', 'rules', 'logs', 'leads', 'payments', 'tickets', 'coupons', 'trialUsedIgIds', 'pendingFollowUps', 'migrations', 'webhookRejects']) {
+    if (!Array.isArray(db[k])) db[k] = [];
+  }
+  if (!Array.isArray(db.deletionRequests)) db.deletionRequests = [];
+  for (const k of ['processedEvents', 'sendLedger', 'dmMemories', 'otpCodes']) {
+    if (!db[k] || typeof db[k] !== 'object' || Array.isArray(db[k])) db[k] = {};
+  }
+  if (!db.users.length) db.users = structuredClone(DEFAULT_DB.users);
+
+  if (!db.migrations.includes(SECURITY_MIGRATION_ID)) {
+    // Treat every password hash that existed before this date as compromised.
+    for (const u of db.users) {
+      if (!String(u.passwordHash || '').startsWith('scrypt$')) {
+        u.passwordHash = '';
+        u.mustResetPassword = true;
+      }
+      if (u.id === 'usr_demo1' || u.id === 'usr_demo2' || /@example\.com$/i.test(u.email || '')) {
+        u.disabled = true;
+      }
+    }
+    db.settings.automationPaused = true;      // live sending stays OFF until the owner re-activates it
+    db.settings.dmAutomationEnabled = false;   // inbound DM automation stays OFF until separately approved
+    db.settings.sessionEpoch = Date.now();     // invalidates every session issued before the fix
+    db.otpCodes = {};
+    db.migrations.push(SECURITY_MIGRATION_ID);
+  }
+  if (typeof db.settings.automationPaused !== 'boolean') db.settings.automationPaused = true;
+  if (typeof db.settings.dmAutomationEnabled !== 'boolean') db.settings.dmAutomationEnabled = false;
+  if (!db.settings.sessionEpoch) db.settings.sessionEpoch = Date.now();
+
+  // Admin account follows the ADMIN_EMAIL / ADMIN_PASSWORD env vars (no weak default).
+  let adminUser = db.users.find((u) => u.email === ADMIN_EMAIL);
+  if (!adminUser) {
+    adminUser = structuredClone(DEFAULT_DB.users[0]);
+    db.users.unshift(adminUser);
+  }
+  adminUser.role = 'admin';
+  adminUser.disabled = false;
+  adminUser.mustResetPassword = false;
+  adminUser.passwordHash = ADMIN_PASSWORD ? hashPassword(ADMIN_PASSWORD) : '';
+  db.rules.forEach((r) => { if (!r.userId) r.userId = adminUser.id; });
+  return db;
+}
+
+let storageMode = 'json';
 async function initDb() {
   if (DATABASE_URL) {
     try {
@@ -137,98 +273,94 @@ async function initDb() {
       await pgPool.query(
         'CREATE TABLE IF NOT EXISTS flow_store (id TEXT PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW())'
       );
+      // Keep a dated backup row before the security migration touches anything.
       const res = await pgPool.query("SELECT data FROM flow_store WHERE id = 'main'");
       if (res.rows.length && res.rows[0].data) {
-        dbCache = res.rows[0].data;
-        dbCache.settings = {
-          ...structuredClone(DEFAULT_DB.settings),
-          ...(dbCache.settings || {}),
-          features: { ...DEFAULT_DB.settings.features, ...(dbCache.settings?.features || {}) },
-          uiTexts: { ...(dbCache.settings?.uiTexts || {}) }
-        };
-        if (!dbCache.settings.optionBPriced) {
-          dbCache.settings.creatorPriceInr = 399;
-          dbCache.settings.creatorStrikeInr = 699;
-          dbCache.settings.proPriceInr = 799;
-          dbCache.settings.proStrikeInr = 1299;
-          dbCache.settings.agencyPriceInr = 2499;
-          dbCache.settings.agencyStrikeInr = 3999;
-          dbCache.settings.optionBPriced = true;
+        const raw = res.rows[0].data;
+        if (!(raw.migrations || []).includes(SECURITY_MIGRATION_ID)) {
+          await pgPool.query(
+            "INSERT INTO flow_store (id, data) VALUES ($1, $2::jsonb) ON CONFLICT (id) DO NOTHING",
+            [`backup-pre-${SECURITY_MIGRATION_ID}`, JSON.stringify(raw)]
+          );
         }
-        if (!Array.isArray(dbCache.users) || !dbCache.users.length) {
-          dbCache.users = structuredClone(DEFAULT_DB.users);
-        }
-        // Keep admin account synced with current ADMIN_EMAIL / ADMIN_PASSWORD env vars
-        let adminUser = dbCache.users.find((u) => u.email === ADMIN_EMAIL);
-        if (!adminUser) {
-          adminUser = structuredClone(DEFAULT_DB.users[0]);
-          dbCache.users.unshift(adminUser);
-        }
-        adminUser.role = 'admin';
-        adminUser.passwordHash = hashPassword(ADMIN_PASSWORD);
-        if (Array.isArray(dbCache.rules)) {
-          dbCache.rules.forEach((r) => { if (!r.userId) r.userId = adminUser.id; });
-        }
-        saveDb(dbCache);
-        console.log('Database: PostgreSQL connected & loaded.');
-        return;
+        dbCache = prepareDb(raw);
+      } else {
+        const initial = fs.existsSync(DB_PATH)
+          ? JSON.parse(fs.readFileSync(DB_PATH, 'utf8'))
+          : structuredClone(DEFAULT_DB);
+        dbCache = prepareDb(initial);
       }
-      // Seed PostgreSQL from local db.json or DEFAULT_DB
-      const initial = fs.existsSync(DB_PATH)
-        ? JSON.parse(fs.readFileSync(DB_PATH, 'utf8'))
-        : structuredClone(DEFAULT_DB);
-      dbCache = initial;
-      await pgPool.query(
-        "INSERT INTO flow_store (id, data) VALUES ('main', $1::jsonb) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()",
-        [JSON.stringify(dbCache)]
-      );
-      console.log('Database: PostgreSQL initialized.');
+      storageMode = 'postgres';
+      // The old code mirrored the whole DB to data/db.json (publicly served). Remove that copy.
+      try { if (fs.existsSync(DB_PATH)) fs.unlinkSync(DB_PATH); } catch {}
+      saveDb(dbCache);
+      await flushDb();
+      console.log('Database: PostgreSQL connected & loaded.');
       return;
     } catch (err) {
       console.error('PostgreSQL init error, falling back to local JSON:', err.message);
       pgPool = null;
     }
   }
-  console.log('Database: Local JSON mode (set DATABASE_URL for permanent PostgreSQL).');
+  let parsed = null;
+  try { if (fs.existsSync(DB_PATH)) parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf8')); } catch {}
+  dbCache = prepareDb(parsed || structuredClone(DEFAULT_DB));
+  saveDb(dbCache);
+  console.log('Database: Local JSON mode (data is lost on Render restarts - set DATABASE_URL).');
 }
 
 function loadDb() {
-  if (dbCache) return dbCache;
-  if (!fs.existsSync(DB_PATH)) {
-    fs.writeFileSync(DB_PATH, JSON.stringify(DEFAULT_DB, null, 2));
-    dbCache = structuredClone(DEFAULT_DB);
-    return dbCache;
+  if (!dbCache) dbCache = prepareDb(structuredClone(DEFAULT_DB));
+  return dbCache;
+}
+
+// Serialised writes: at most one PostgreSQL write in flight, always the latest snapshot.
+let pgWriting = null;
+let pgDirty = false;
+function saveDb(db) {
+  dbCache = db;
+  if (pgPool) {
+    pgDirty = true;
+    if (!pgWriting) pgWriting = pgWriteLoop();
+    return;
   }
   try {
-    const parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
-    if (!Array.isArray(parsed.users) || !parsed.users.length) {
-      parsed.users = structuredClone(DEFAULT_DB.users);
-    }
-    dbCache = parsed;
-    return dbCache;
-  } catch {
-    dbCache = structuredClone(DEFAULT_DB);
-    return dbCache;
+    const tmp = `${DB_PATH}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(db), { mode: 0o600 });
+    fs.renameSync(tmp, DB_PATH);
+  } catch (err) {
+    console.error('JSON save error:', err.message);
   }
 }
 
-function saveDb(db) {
-  dbCache = db;
+async function pgWriteLoop() {
   try {
-    fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
-  } catch {}
-  if (pgPool) {
-    pgPool
-      .query(
-        "INSERT INTO flow_store (id, data) VALUES ('main', $1::jsonb) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()",
-        [JSON.stringify(db)]
-      )
-      .catch((err) => console.error('PostgreSQL save error:', err.message));
+    while (pgDirty) {
+      pgDirty = false;
+      const snapshot = JSON.stringify(dbCache);
+      try {
+        await pgPool.query(
+          "INSERT INTO flow_store (id, data) VALUES ('main', $1::jsonb) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()",
+          [snapshot]
+        );
+      } catch (err) {
+        console.error('PostgreSQL save error:', err.message);
+        pgDirty = true;
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+  } finally {
+    pgWriting = null;
   }
+}
+
+async function flushDb() {
+  while (pgWriting) await pgWriting;
 }
 
 function signToken(payload) {
-  const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const now = Date.now();
+  const data = Buffer.from(JSON.stringify({ ...payload, iat: now, exp: now + SESSION_DAYS * 86400000 })).toString('base64url');
   const sig = crypto.createHmac('sha256', AUTH_SECRET).update(data).digest('base64url');
   return `${data}.${sig}`;
 }
@@ -237,12 +369,18 @@ function verifyToken(token) {
   if (!token || !token.includes('.')) return null;
   const [data, sig] = token.split('.');
   const expected = crypto.createHmac('sha256', AUTH_SECRET).update(data).digest('base64url');
-  if (sig !== expected) return null;
+  if (!safeEqual(sig, expected)) return null;
   try {
-    return JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+    const p = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+    if (!p.exp || p.exp < Date.now()) return null;
+    return p;
   } catch {
     return null;
   }
+}
+
+function sessionCookie(token) {
+  return `flow_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`;
 }
 
 function enforcePlanAndQuota(db, user) {
@@ -277,8 +415,11 @@ function getSessionUser(req, db) {
   if (!match) return null;
   const payload = verifyToken(decodeURIComponent(match[1]));
   if (!payload?.id) return null;
+  if ((payload.iat || 0) < Number(db.settings.sessionEpoch || 0)) return null;
   const u = db.users.find((u) => u.id === payload.id) || null;
-  if (u) enforcePlanAndQuota(db, u);
+  if (!u || u.disabled) return null;
+  if ((payload.iat || 0) < Number(u.sessionsValidAfter || 0)) return null;
+  enforcePlanAndQuota(db, u);
   return u;
 }
 
@@ -298,6 +439,10 @@ function sanitizeUser(u) {
     igUsername: u.igUsername || '',
     loginCount: u.loginCount || 0,
     lastLoginAt: u.lastLoginAt || u.createdAt || '',
+    mustResetPassword: Boolean(u.mustResetPassword),
+    disabled: Boolean(u.disabled),
+    igTokenStatus: u.igTokenStatus || '',
+    igTokenError: u.igTokenError || '',
     createdAt: u.createdAt
   };
 }
@@ -305,30 +450,44 @@ function sanitizeUser(u) {
 // saveDb handled above
 
 function sendJson(res, status, data) {
+  // Same-origin app: no wildcard CORS.
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*'
+    'Cache-Control': 'no-store'
   });
   res.end(JSON.stringify(data));
 }
 
-function readBody(req) {
+function readRawBody(req, limit = 8e6) {
   return new Promise((resolve, reject) => {
-    let body = '';
+    const chunks = [];
+    let size = 0;
     req.on('data', (chunk) => {
-      body += chunk;
-      if (body.length > 8e6) req.destroy();
+      size += chunk.length;
+      if (size > limit) { reject(new Error('Request too large')); req.destroy(); return; }
+      chunks.push(chunk);
     });
-    req.on('end', () => {
-      if (!body) return resolve({});
-      try {
-        resolve(JSON.parse(body));
-      } catch {
-        reject(new Error('Invalid JSON'));
-      }
-    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
+}
+
+async function readBody(req, limit) {
+  const raw = await readRawBody(req, limit);
+  if (!raw.length) return {};
+  try {
+    const parsed = JSON.parse(raw.toString('utf8'));
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    throw new Error('Invalid JSON');
+  }
+}
+
+// Meta signs every webhook POST with the App Secret: X-Hub-Signature-256: sha256=<hex HMAC of raw body>.
+function verifyMetaSignature(rawBody, header) {
+  if (!META_APP_SECRET || !header || !String(header).startsWith('sha256=')) return false;
+  const expected = 'sha256=' + crypto.createHmac('sha256', META_APP_SECRET).update(rawBody).digest('hex');
+  return safeEqual(header, expected);
 }
 
 function levenshtein1(a, b) {
@@ -388,7 +547,7 @@ function renderTemplate(str, username) {
 }
 
 async function sendInstagramGraphReply({ accessToken, commentId, recipientId, igAccountId, text, buttons, isPrivateReply }) {
-  if (!accessToken) return { ok: true, simulated: true };
+  if (!accessToken) return { ok: false, simulated: true, error: 'No access token' };
   const host = String(accessToken).startsWith('IG') ? 'graph.instagram.com' : 'graph.facebook.com';
   const endpoint = isPrivateReply || !commentId
     ? `https://${host}/v21.0/${encodeURIComponent(igAccountId || 'me')}/messages`
@@ -427,33 +586,56 @@ async function sendInstagramGraphReply({ accessToken, commentId, recipientId, ig
     ? { message: finalText }
     : { recipient: { id: recipientId }, message: messageObj };
 
-  let resp = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`
-    },
-    body: JSON.stringify(payload)
-  });
-  if (!resp.ok) {
-    const errText = await resp.text().catch(() => '');
-    console.error('Meta API error:', endpoint, resp.status, errText);
+  const callMeta = async (body) => {
+    try {
+      const r = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15000)
+      });
+      const data = await r.json().catch(() => ({}));
+      return {
+        ok: r.ok && !data.error,
+        status: r.status,
+        messageId: data.message_id || data.id || '',
+        errorCode: data.error?.code || null,
+        errorSubcode: data.error?.error_subcode || null,
+        error: data.error ? String(data.error.message || 'Meta error').slice(0, 300) : (r.ok ? '' : `HTTP ${r.status}`)
+      };
+    } catch (err) {
+      return { ok: false, status: 0, error: `Network: ${String(err.message || err).slice(0, 200)}` };
+    }
+  };
+  let result = await callMeta(payload);
+  if (!result.ok) {
+    console.error('Meta API error:', commentId && !isPrivateReply ? 'comment_reply' : 'message', result.status, result.errorCode, result.error);
     // Fallback to plain text DM if Meta rejects button template on this thread
-    if (Array.isArray(buttons) && buttons.length && (!commentId || isPrivateReply)) {
+    if (result.errorCode !== 190 && Array.isArray(buttons) && buttons.length && (!commentId || isPrivateReply)) {
       const fallbackPayload = isPrivateReply
         ? { recipient: { comment_id: commentId }, message: { text: finalText } }
         : { recipient: { id: recipientId }, message: { text: finalText } };
-      resp = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify(fallbackPayload)
-      }).catch(() => resp);
+      const second = await callMeta(fallbackPayload);
+      result = second.ok ? { ...second, fallbackPlainText: true } : { ...second, firstError: result.error };
     }
   }
-  return { ok: resp.ok, status: resp.status, simulated: false };
+  return { ...result, simulated: false };
 }
 
-const processedCommentIds = new Set();
+// Mark an account's token as invalid when Meta says so (code 190), so the owner sees "Reconnect Instagram".
+function noteTokenResult(db, account, result) {
+  if (!account || !result || result.simulated) return;
+  if (result.ok) {
+    if (account.igTokenStatus !== 'ok') { account.igTokenStatus = 'ok'; account.igTokenError = ''; }
+    return;
+  }
+  if (result.errorCode === 190 || result.errorCode === 102) {
+    account.igTokenStatus = 'invalid';
+    account.igTokenError = `Instagram token rejected by Meta (${result.errorCode}). Reconnect Instagram.`;
+    account.igTokenCheckedAt = new Date().toISOString();
+  }
+}
+
 
 function grantIgTrialIfEligible(db, user, igAccountId) {
   if (!user || !igAccountId || user.role === 'admin') return false;
@@ -521,25 +703,50 @@ async function generateSalesBotReply({ apiKey, businessBrief, customerMessage, u
     : `Hey ${username}! 👋 Thanks for reaching out! ${summary}. Tell me what you're looking for or drop your WhatsApp/Email so we can help!`;
 }
 
-async function processAutomation(db, { username, commentText, isFollower, ruleId, commentId, senderId, mediaId, targetUserId, targetAccount, triggerType = 'comment', isSimulation = false }) {
+const LOG_CAP = 1000;
+const DUPLICATE_WINDOW_MS = 24 * 3600 * 1000;
+const NOT_SENT_STATUSES = new Set(['paused_not_sent', 'duplicate_skipped', 'send_failed', 'simulated']);
+
+// Persistent "already handled" store for webhook events (survives restarts via the DB).
+function alreadyProcessed(db, key) {
+  if (!key) return false;
+  return Boolean(db.processedEvents[key]);
+}
+function markProcessed(db, key) {
+  if (!key) return;
+  db.processedEvents[key] = Date.now();
+  const keys = Object.keys(db.processedEvents);
+  if (keys.length > 6000) {
+    const cutoff = Date.now() - 14 * 86400000;
+    for (const k of keys) if (db.processedEvents[k] < cutoff) delete db.processedEvents[k];
+    const left = Object.entries(db.processedEvents).sort((a, b) => b[1] - a[1]).slice(0, 5000);
+    db.processedEvents = Object.fromEntries(left);
+  }
+}
+
+function pushLog(db, entry) {
+  db.logs.unshift(entry);
+  if (db.logs.length > LOG_CAP) db.logs = db.logs.slice(0, LOG_CAP);
+}
+
+async function processAutomation(db, { username, commentText, isFollower = null, ruleId, commentId, senderId, mediaId, targetUserId, targetAccount, triggerType = 'comment', isSimulation = false }) {
   const cleanUser = username.startsWith('@') ? username : `@${username}`;
   const features = db.settings.features || {};
 
-  // Respect feature kill-switches for DM Bot & Story Triggers
-  if (triggerType === 'dm' && features.dmBot === false) {
-    return { matched: false, message: 'Inbound DM Bot is currently paused by the platform admin.' };
+  // Inbound DM automation stays OFF until the owner separately approves its conversation behaviour.
+  if (triggerType === 'dm' && (!db.settings.dmAutomationEnabled || features.dmBot === false)) {
+    return { matched: false, message: 'Inbound DM automation is disabled.' };
   }
   if (triggerType === 'story' && features.storyTriggers === false) {
     return { matched: false, message: 'Story Reply Triggers are currently paused by the platform admin.' };
   }
 
-  // Capture Email or Phone if present in inbound text (Lead Capture feature)
+  // Capture Email or Phone if present in inbound text (Lead Capture feature) - never during simulations
   let capturedNewLead = false;
-  if (features.leadCapture !== false && commentText) {
+  if (!isSimulation && features.leadCapture !== false && commentText) {
     const emailMatch = String(commentText).match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
     const phoneMatch = String(commentText).match(/(?:\+91[\s-]?)?[6-9]\d{9}/);
     if (emailMatch || phoneMatch) {
-      db.leads = db.leads || [];
       db.leads.unshift({
         id: `lead_${crypto.randomUUID().slice(0, 8)}`,
         userId: targetUserId || 'public',
@@ -550,55 +757,48 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
         ruleId: ruleId || '',
         createdAt: new Date().toISOString()
       });
-      if (db.leads.length > 500) db.leads = db.leads.slice(0, 500);
+      if (db.leads.length > 2000) db.leads = db.leads.slice(0, 2000);
       saveDb(db);
       capturedNewLead = true;
     }
   }
 
-  const scopedRules = targetUserId
-    ? db.rules.filter((r) => !r.userId || r.userId === targetUserId)
-    : db.rules;
+  const scopedRules = db.rules.filter((r) => r.userId === targetUserId);
   const rule = ruleId
     ? scopedRules.find((r) => r.id === ruleId)
     : matchRule(scopedRules, commentText, mediaId, triggerType, features.smartFuzzy !== false);
 
   if (!rule) {
-    if (capturedNewLead && triggerType === 'dm') {
+    if (capturedNewLead && triggerType === 'dm' && !db.settings.automationPaused) {
       const ackText = `Thank you ${cleanUser}! ✅ We've saved your contact details — our team will reach out shortly!`;
-      const activeToken = targetAccount?.igAccessToken || db.settings.igAccessToken;
-      const activeIgId = targetAccount?.igBusinessAccountId || db.settings.igBusinessAccountId;
+      const activeToken = targetAccount?.igAccessToken;
       if (activeToken && senderId) {
-        await sendInstagramGraphReply({
+        const r = await sendInstagramGraphReply({
           accessToken: activeToken,
           recipientId: senderId,
-          igAccountId: activeIgId,
+          igAccountId: targetAccount?.igBusinessAccountId,
           text: ackText
-        }).catch(() => {});
+        });
+        noteTokenResult(db, targetAccount, r);
       }
-      return {
-        matched: true,
-        leadCaptured: true,
-        log: { username: cleanUser, commentText, status: 'lead_captured', dmSent: ackText, ctaLabel: 'Saved ✓' }
-      };
+      return { matched: true, leadCaptured: true, log: { username: cleanUser, commentText, status: 'lead_captured' } };
     }
     return { matched: false, message: 'No active automation rule matched this comment.' };
   }
 
-  const owner = db.users.find((u) => u.id === (rule.userId || targetUserId));
+  const owner = db.users.find((u) => u.id === rule.userId);
   if (owner) enforcePlanAndQuota(db, owner);
   const ownerPlan = owner?.plan || 'free';
   const monthlyDms = owner?.dmsThisMonth || 0;
-  if (ownerPlan === 'free' && monthlyDms >= 100 && !ruleId) {
+  if (ownerPlan === 'free' && monthlyDms >= 100 && !isSimulation) {
     return { matched: false, message: 'Free plan monthly limit (100 DMs) reached.' };
   }
 
-  // Anti-Ban Hourly Safety Cap
-  if (features.antiBanQueue !== false && !ruleId) {
+  // Anti-Ban Hourly Safety Cap (counts only real send attempts)
+  if (features.antiBanQueue !== false && !isSimulation) {
     const oneHourAgo = Date.now() - 3600 * 1000;
-    const ownerKey = rule.userId || targetUserId || 'public';
-    const recentCount = (db.logs || []).filter(
-      (l) => l.userId === ownerKey && new Date(l.timestamp).getTime() >= oneHourAgo
+    const recentCount = db.logs.filter(
+      (l) => l.userId === rule.userId && !NOT_SENT_STATUSES.has(l.status) && new Date(l.timestamp).getTime() >= oneHourAgo
     ).length;
     const maxPerHour = Number(db.settings.maxDmsPerHour || 45);
     if (recentCount >= maxPerHour) {
@@ -606,23 +806,21 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
     }
   }
 
-  if (!isSimulation) {
-    rule.triggersCount += 1;
-  }
   const replies = rule.publicReplies?.length ? rule.publicReplies : ['Sent you a DM!'];
   const publicReply = rule.publicReplyEnabled
     ? replies[Math.floor(Math.random() * replies.length)]
     : null;
 
-  const needsFollowGate = ownerPlan !== 'free' && (features.followGate !== false) && rule.followGateEnabled && !isFollower;
+  // Follower status: true / false when Meta told us, null when Meta could not say (common for commenters).
+  const followerStatus = isFollower === true ? 'follower' : isFollower === false ? 'not_follower' : 'unknown';
+  const needsFollowGate = ownerPlan !== 'free' && (features.followGate !== false) && rule.followGateEnabled && isFollower !== true;
   let dmText = needsFollowGate
     ? renderTemplate(rule.nonFollowerMessage, cleanUser)
     : renderTemplate(rule.dmMessage, cleanUser);
 
   const canUseSmartCloser = ['pro', 'agency', 'owner_free'].includes(ownerPlan);
   if (!needsFollowGate && canUseSmartCloser && rule.businessBrief && String(rule.businessBrief).trim()) {
-    db.dmMemories = db.dmMemories || {};
-    const memKey = `${rule.userId || targetUserId || 'public'}:${cleanUser.toLowerCase()}`;
+    const memKey = `${rule.userId}:${cleanUser.toLowerCase()}`;
     const history = Array.isArray(db.dmMemories[memKey]) ? db.dmMemories[memKey] : [];
     dmText = await generateSalesBotReply({
       apiKey: db.settings.geminiApiKey,
@@ -647,87 +845,115 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
     dmText += '\n\n⚡ Sent via Flow (flow.hancreative.in)';
   }
 
-  if (!isSimulation) {
-    rule.dmsSentCount += 1;
-    if (owner) owner.dmsThisMonth = (owner.dmsThisMonth || 0) + 1;
-  }
-
   const logEntry = {
     id: `log_${crypto.randomUUID().slice(0, 8)}`,
-    userId: rule.userId || targetUserId || 'public',
+    userId: rule.userId,
     timestamp: new Date().toISOString(),
     ruleId: rule.id,
     ruleName: rule.name,
+    triggerType,
     username: cleanUser,
+    senderId: senderId ? String(senderId) : '',
+    commentId: commentId ? String(commentId) : '',
     commentText,
-    isFollower: Boolean(isFollower),
+    isFollower: isFollower === true,
+    followerStatus,
     status: needsFollowGate ? 'follow_gate_sent' : 'link_delivered',
     publicReply,
     dmSent: dmText,
     ctaLabel: needsFollowGate ? 'I Followed — Send Link' : rule.ctaLabel,
-    ctaUrl: needsFollowGate ? null : rule.ctaUrl
+    ctaUrl: needsFollowGate ? null : rule.ctaUrl,
+    delivery: null
   };
 
-  db.logs.unshift(logEntry);
-  if (db.logs.length > 200) db.logs = db.logs.slice(0, 200);
-  saveDb(db);
-
-  const activeToken = targetAccount?.igAccessToken || owner?.igAccessToken || db.settings.igAccessToken;
-  const activeIgId = targetAccount?.igBusinessAccountId || owner?.igBusinessAccountId || db.settings.igBusinessAccountId;
-  const activeIgUser = targetAccount?.igUsername || owner?.igUsername || db.settings.igUsername;
-
-  if (activeToken && (commentId || senderId)) {
-    if (publicReply && commentId) {
-      await sendInstagramGraphReply({
-        accessToken: activeToken,
-        commentId,
-        text: publicReply
-      }).catch(() => {});
-    }
-    if (commentId || senderId) {
-      const profileUrl = activeIgUser
-        ? `https://www.instagram.com/${activeIgUser}/`
-        : 'https://www.instagram.com/';
-      const trackedUrl = `${APP_BASE_URL}/r/${rule.id}`;
-      const dmButtons = needsFollowGate
-        ? [
-            { type: 'web_url', url: profileUrl, title: 'Visit Profile' },
-            { type: 'postback', title: 'I Followed — Send Link', payload: `CHECK_FOLLOW_${rule.id}` }
-          ]
-        : [
-            { type: 'web_url', url: trackedUrl, title: (rule.ctaLabel || 'Open Link').slice(0, 20) }
-          ];
-      await sendInstagramGraphReply({
-        accessToken: activeToken,
-        commentId,
-        recipientId: senderId,
-        igAccountId: activeIgId,
-        isPrivateReply: Boolean(commentId),
-        text: dmText,
-        buttons: dmButtons
-      }).catch(() => {});
-
-      // Multi-Step Delayed Follow-Up Reminder (when enabled and not follow-gated)
-      if (!needsFollowGate && rule.followUpEnabled && senderId && rule.followUpMessage) {
-        const delayMs = Math.min(120, Math.max(1, Number(rule.followUpDelayMin || 10))) * 60 * 1000;
-        const followUpText = renderTemplate(rule.followUpMessage, cleanUser);
-        setTimeout(() => {
-          sendInstagramGraphReply({
-            accessToken: activeToken,
-            recipientId: senderId,
-            igAccountId: activeIgId,
-            text: followUpText,
-            buttons: [{ type: 'web_url', url: trackedUrl, title: (rule.ctaLabel || 'Open Link').slice(0, 20) }]
-          }).catch(() => {});
-        }, delayMs);
-      }
-    }
+  if (isSimulation) {
+    return { matched: true, rule, log: { ...logEntry, status: 'simulated' } };
   }
 
-  if (features.webhookPush !== false && rule.webhookUrl && /^https?:\/\//i.test(rule.webhookUrl)) {
+  // Duplicate prevention: the same rule never DMs the same person twice within 24 hours.
+  const ledgerKey = senderId ? `${rule.id}:${senderId}` : '';
+  if (ledgerKey && db.sendLedger[ledgerKey] && Date.now() - db.sendLedger[ledgerKey] < DUPLICATE_WINDOW_MS) {
+    logEntry.status = 'duplicate_skipped';
+    logEntry.dmSent = '';
+    logEntry.publicReply = null;
+    pushLog(db, logEntry);
+    saveDb(db);
+    return { matched: true, duplicate: true, rule, log: logEntry };
+  }
+
+  // Global safety switch: while paused, events are recorded but nothing is sent.
+  if (db.settings.automationPaused) {
+    logEntry.status = 'paused_not_sent';
+    pushLog(db, logEntry);
+    saveDb(db);
+    return { matched: true, paused: true, rule, log: logEntry };
+  }
+
+  const activeToken = targetAccount?.igAccessToken;
+  const activeIgId = targetAccount?.igBusinessAccountId;
+  const activeIgUser = targetAccount?.igUsername;
+  const delivery = { publicReply: null, dm: null };
+  rule.triggersCount = (rule.triggersCount || 0) + 1;
+
+  if (activeToken && (commentId || senderId) && targetAccount?.igTokenStatus !== 'invalid') {
+    if (publicReply && commentId) {
+      const r = await sendInstagramGraphReply({ accessToken: activeToken, commentId, text: publicReply });
+      delivery.publicReply = { ok: r.ok, error: r.error || '', errorCode: r.errorCode || null };
+      noteTokenResult(db, targetAccount, r);
+    }
+    const profileUrl = activeIgUser ? `https://www.instagram.com/${activeIgUser}/` : 'https://www.instagram.com/';
+    const trackedUrl = `${APP_BASE_URL}/r/${rule.id}`;
+    const dmButtons = needsFollowGate
+      ? [
+          { type: 'web_url', url: profileUrl, title: 'Visit Profile' },
+          { type: 'postback', title: 'I Followed — Send Link', payload: `CHECK_FOLLOW_${rule.id}` }
+        ]
+      : [{ type: 'web_url', url: trackedUrl, title: (rule.ctaLabel || 'Open Link').slice(0, 20) }];
+    const r = await sendInstagramGraphReply({
+      accessToken: activeToken,
+      commentId,
+      recipientId: senderId,
+      igAccountId: activeIgId,
+      isPrivateReply: Boolean(commentId),
+      text: dmText,
+      buttons: dmButtons
+    });
+    delivery.dm = { ok: r.ok, messageId: r.messageId || '', error: r.error || '', errorCode: r.errorCode || null, fallbackPlainText: Boolean(r.fallbackPlainText) };
+    noteTokenResult(db, targetAccount, r);
+
+    // Persistent follow-up reminder (survives restarts; processed by the scheduler below)
+    if (r.ok && !needsFollowGate && rule.followUpEnabled && senderId && rule.followUpMessage) {
+      const delayMs = Math.min(120, Math.max(1, Number(rule.followUpDelayMin || 10))) * 60 * 1000;
+      db.pendingFollowUps.push({
+        id: `fu_${crypto.randomUUID().slice(0, 8)}`,
+        ownerId: rule.userId,
+        ruleId: rule.id,
+        recipientId: String(senderId),
+        text: renderTemplate(rule.followUpMessage, cleanUser),
+        dueAt: Date.now() + delayMs,
+        createdAt: Date.now()
+      });
+    }
+  } else {
+    delivery.dm = { ok: false, error: targetAccount?.igTokenStatus === 'invalid' ? 'Instagram token invalid - reconnect' : 'No Instagram token/recipient' };
+  }
+
+  logEntry.delivery = delivery;
+  if (!delivery.dm?.ok) {
+    logEntry.status = 'send_failed';
+  } else {
+    rule.dmsSentCount = (rule.dmsSentCount || 0) + 1;
+    if (owner) owner.dmsThisMonth = (owner.dmsThisMonth || 0) + 1;
+    if (ledgerKey) db.sendLedger[ledgerKey] = Date.now();
+  }
+  pushLog(db, logEntry);
+  saveDb(db);
+
+  if (features.webhookPush !== false && rule.webhookUrl && /^https:\/\//i.test(rule.webhookUrl)) {
     fetch(rule.webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(8000),
       body: JSON.stringify({
         event: 'flow_triggered',
         ruleId: rule.id,
@@ -745,16 +971,252 @@ async function processAutomation(db, { username, commentText, isFollower, ruleId
   return { matched: true, rule, log: logEntry };
 }
 
+// Follow-up reminders stored in the DB. Instagram only allows messages within 24 h of the person's
+// last message, so overdue reminders older than 23 h are dropped instead of sent.
+async function runFollowUps() {
+  const db = loadDb();
+  if (!db.pendingFollowUps.length || db.settings.automationPaused) return;
+  const now = Date.now();
+  const due = db.pendingFollowUps.filter((f) => f.dueAt <= now);
+  if (!due.length) return;
+  db.pendingFollowUps = db.pendingFollowUps.filter((f) => f.dueAt > now);
+  for (const f of due) {
+    if (now - f.createdAt > 23 * 3600 * 1000) continue;
+    const owner = db.users.find((u) => u.id === f.ownerId);
+    if (!owner?.igAccessToken || owner.igTokenStatus === 'invalid') continue;
+    const rule = db.rules.find((r) => r.id === f.ruleId && r.userId === f.ownerId);
+    const r = await sendInstagramGraphReply({
+      accessToken: owner.igAccessToken,
+      recipientId: f.recipientId,
+      igAccountId: owner.igBusinessAccountId,
+      text: f.text,
+      buttons: rule ? [{ type: 'web_url', url: `${APP_BASE_URL}/r/${rule.id}`, title: (rule.ctaLabel || 'Open Link').slice(0, 20) }] : undefined
+    });
+    noteTokenResult(db, owner, r);
+    pushLog(db, {
+      id: `log_${crypto.randomUUID().slice(0, 8)}`,
+      userId: f.ownerId,
+      timestamp: new Date().toISOString(),
+      ruleId: f.ruleId,
+      ruleName: rule?.name || '',
+      triggerType: 'follow_up',
+      username: '',
+      senderId: f.recipientId,
+      status: r.ok ? 'follow_up_sent' : 'send_failed',
+      dmSent: f.text,
+      delivery: { dm: { ok: r.ok, messageId: r.messageId || '', error: r.error || '', errorCode: r.errorCode || null } }
+    });
+  }
+  saveDb(db);
+}
+
+
+// Ask Meta whether an Instagram user follows the business. Returns true / false, or null when Meta
+// cannot tell (it only answers for people who have messaged the account; usually not for commenters).
+async function lookupIgUser(account, igsid) {
+  const out = { isFollower: null, username: '' };
+  if (!account?.igAccessToken || !igsid) return out;
+  try {
+    const host = String(account.igAccessToken).startsWith('IG') ? 'graph.instagram.com' : 'graph.facebook.com';
+    const resp = await fetch(
+      `https://${host}/v21.0/${encodeURIComponent(igsid)}?fields=is_user_follow_business,username&access_token=${encodeURIComponent(account.igAccessToken)}`,
+      { signal: AbortSignal.timeout(8000) }
+    );
+    const data = await resp.json().catch(() => ({}));
+    if (typeof data.is_user_follow_business === 'boolean') out.isFollower = data.is_user_follow_business;
+    if (data.username) out.username = data.username;
+  } catch {}
+  return out;
+}
+
+function recordWebhookReject(db, reason) {
+  db.webhookRejects.unshift({ at: new Date().toISOString(), reason });
+  if (db.webhookRejects.length > 50) db.webhookRejects = db.webhookRejects.slice(0, 50);
+  saveDb(db);
+}
+
+// Follow-gate second step: the person tapped "I Followed" (or typed FOLLOWED) for a specific rule.
+async function handleFollowCheck(db, { owner, account, rule, senderId, source }) {
+  const lookup = await lookupIgUser(account, senderId);
+  // If Meta cannot confirm either way we give the benefit of the doubt (same as before), but record it.
+  const isFollowing = lookup.isFollower !== false;
+  const logEntry = {
+    id: `log_${crypto.randomUUID().slice(0, 8)}`,
+    userId: owner.id,
+    timestamp: new Date().toISOString(),
+    ruleId: rule.id,
+    ruleName: rule.name,
+    triggerType: source,
+    username: lookup.username ? `@${lookup.username}` : '',
+    senderId: String(senderId),
+    followerStatus: lookup.isFollower === true ? 'follower' : lookup.isFollower === false ? 'not_follower' : 'unknown',
+    status: isFollowing ? 'link_after_follow' : 'follow_gate_resent',
+    dmSent: '',
+    ctaUrl: isFollowing ? rule.ctaUrl : null,
+    delivery: null
+  };
+  const ledgerKey = `${rule.id}:${senderId}:link`;
+  if (isFollowing && db.sendLedger[ledgerKey] && Date.now() - db.sendLedger[ledgerKey] < DUPLICATE_WINDOW_MS) {
+    logEntry.status = 'duplicate_skipped';
+    pushLog(db, logEntry);
+    saveDb(db);
+    return logEntry;
+  }
+  if (db.settings.automationPaused) {
+    logEntry.status = 'paused_not_sent';
+    pushLog(db, logEntry);
+    saveDb(db);
+    return logEntry;
+  }
+  if (!account.igAccessToken || account.igTokenStatus === 'invalid') {
+    logEntry.status = 'send_failed';
+    logEntry.delivery = { dm: { ok: false, error: 'Instagram token missing/invalid' } };
+    pushLog(db, logEntry);
+    saveDb(db);
+    return logEntry;
+  }
+  let r;
+  if (isFollowing) {
+    rule.followsGainedCount = (rule.followsGainedCount || 0) + 1;
+    logEntry.dmSent = renderTemplate(rule.dmMessage, lookup.username ? `@${lookup.username}` : 'there');
+    r = await sendInstagramGraphReply({
+      accessToken: account.igAccessToken,
+      recipientId: senderId,
+      igAccountId: account.igBusinessAccountId,
+      text: logEntry.dmSent,
+      buttons: [{ type: 'web_url', url: `${APP_BASE_URL}/r/${rule.id}`, title: (rule.ctaLabel || 'Open Link').slice(0, 20) }]
+    });
+  } else {
+    const profileUrl = account.igUsername ? `https://www.instagram.com/${account.igUsername}/` : 'https://www.instagram.com/';
+    logEntry.dmSent = 'Looks like you haven’t followed yet! Tap Visit Profile, hit Follow, then tap below:';
+    r = await sendInstagramGraphReply({
+      accessToken: account.igAccessToken,
+      recipientId: senderId,
+      igAccountId: account.igBusinessAccountId,
+      text: logEntry.dmSent,
+      buttons: [
+        { type: 'web_url', url: profileUrl, title: 'Visit Profile' },
+        { type: 'postback', title: 'I Followed — Send Link', payload: `CHECK_FOLLOW_${rule.id}` }
+      ]
+    });
+  }
+  noteTokenResult(db, account, r);
+  logEntry.delivery = { dm: { ok: r.ok, messageId: r.messageId || '', error: r.error || '', errorCode: r.errorCode || null } };
+  if (!r.ok) logEntry.status = 'send_failed';
+  else if (isFollowing) db.sendLedger[ledgerKey] = Date.now();
+  pushLog(db, logEntry);
+  saveDb(db);
+  return logEntry;
+}
+
+async function processWebhookPayload(payload) {
+  const db = loadDb();
+  const results = [];
+  for (const entry of payload.entry || []) {
+    const entryIgId = String(entry.id || '');
+    if (!entryIgId) continue;
+    // Only accounts that are actually connected to Flow are served - no fallback to another account's token.
+    const owner = db.users
+      .filter((u) => !u.disabled && u.igBusinessAccountId && u.igAccessToken && String(u.igBusinessAccountId) === entryIgId)
+      .sort((a, b) => new Date(b.igConnectedAt || 0) - new Date(a.igConnectedAt || 0))[0];
+    if (!owner) continue;
+    const account = owner;
+
+    for (const msgEvent of entry.messaging || []) {
+      const senderId = msgEvent.sender?.id ? String(msgEvent.sender.id) : '';
+      if (!senderId || msgEvent.message?.is_echo || senderId === entryIgId) continue;
+      const eventKey = msgEvent.message?.mid
+        ? `m:${msgEvent.message.mid}`
+        : msgEvent.postback?.mid
+        ? `p:${msgEvent.postback.mid}`
+        : `t:${senderId}:${msgEvent.timestamp || ''}:${msgEvent.postback?.payload || ''}`;
+      if (alreadyProcessed(db, eventKey)) continue;
+      markProcessed(db, eventKey);
+      saveDb(db);
+
+      const postbackPayload = String(msgEvent.postback?.payload || '');
+      const rawMsgText = String(msgEvent.message?.text || '').trim().toLowerCase();
+      const isTextFollowCheck = !postbackPayload && /^(followed|i followed|done)$/i.test(rawMsgText);
+
+      if (postbackPayload.startsWith('CHECK_FOLLOW_')) {
+        const ruleId = postbackPayload.slice('CHECK_FOLLOW_'.length);
+        const rule = db.rules.find((r) => r.id === ruleId && r.userId === owner.id);
+        if (rule) results.push(await handleFollowCheck(db, { owner, account, rule, senderId, source: 'follow_button' }));
+        continue;
+      }
+      if (isTextFollowCheck) {
+        // Only for a person who was actually sent a follow-gate message by this account in the last 24 h.
+        const since = Date.now() - DUPLICATE_WINDOW_MS;
+        const gateLog = db.logs.find(
+          (l) => l.userId === owner.id && l.senderId === senderId && l.status === 'follow_gate_sent' && new Date(l.timestamp).getTime() >= since
+        );
+        const rule = gateLog ? db.rules.find((r) => r.id === gateLog.ruleId && r.userId === owner.id) : null;
+        if (rule) {
+          results.push(await handleFollowCheck(db, { owner, account, rule, senderId, source: 'followed_text' }));
+          continue;
+        }
+        // Otherwise treat it as an ordinary DM (disabled unless approved).
+      }
+
+      if (msgEvent.message?.text) {
+        const isStory = Boolean(msgEvent.message?.reply_to?.story);
+        const triggerType = isStory ? 'story' : 'dm';
+        if (triggerType === 'dm' && !db.settings.dmAutomationEnabled) continue; // no lookup, no storage
+        const lookup = await lookupIgUser(account, senderId);
+        results.push(await processAutomation(db, {
+          username: lookup.username || 'there',
+          commentText: msgEvent.message.text,
+          isFollower: lookup.isFollower,
+          senderId,
+          mediaId: isStory ? msgEvent.message.reply_to.story.id : undefined,
+          targetUserId: owner.id,
+          targetAccount: account,
+          triggerType
+        }));
+      }
+    }
+
+    for (const change of entry.changes || []) {
+      if (change.field !== 'comments' || !change.value) continue;
+      const val = change.value;
+      if (!val.id || val.parent_id) continue;
+      const fromUser = (val.from?.username || '').toLowerCase();
+      if (account.igUsername && fromUser === account.igUsername.toLowerCase()) continue;
+      if (String(val.from?.id || '') === entryIgId) continue;
+      const eventKey = `c:${val.id}`;
+      if (alreadyProcessed(db, eventKey)) continue;
+      markProcessed(db, eventKey);
+      saveDb(db);
+      const lookup = await lookupIgUser(account, val.from?.id);
+      results.push(await processAutomation(db, {
+        username: val.from?.username || 'instagram_user',
+        commentText: val.text || '',
+        isFollower: lookup.isFollower,
+        commentId: val.id,
+        senderId: val.from?.id,
+        mediaId: val.media?.id,
+        targetUserId: owner.id,
+        targetAccount: account
+      }));
+    }
+  }
+  return results;
+}
+
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Strict-Transport-Security': 'max-age=31536000',
+  'X-Frame-Options': 'SAMEORIGIN'
+};
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = url.pathname;
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
 
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type'
-    });
+    res.writeHead(204);
     return res.end();
   }
 
@@ -764,136 +1226,41 @@ const server = http.createServer(async (req, res) => {
     const mode = url.searchParams.get('hub.mode');
     const token = url.searchParams.get('hub.verify_token');
     const challenge = url.searchParams.get('hub.challenge');
-    if (mode === 'subscribe' && token === db.settings.verifyToken) {
+    const expected = process.env.META_VERIFY_TOKEN || db.settings.verifyToken;
+    if (mode === 'subscribe' && safeEqual(token, expected)) {
       res.writeHead(200, { 'Content-Type': 'text/plain' });
-      return res.end(challenge || 'OK');
+      return res.end(String(challenge || 'OK').slice(0, 200));
     }
     res.writeHead(403, { 'Content-Type': 'text/plain' });
     return res.end('Verification failed');
   }
 
-  // Meta Instagram Webhook Event Receiver
+  // Meta Instagram Webhook Event Receiver (signature-verified, deduplicated, processed after the 200 reply)
   if (pathname === '/api/webhook/instagram' && req.method === 'POST') {
+    let raw;
     try {
-      const payload = await readBody(req);
-      const db = loadDb();
-      const results = [];
-      for (const entry of payload.entry || []) {
-        const entryIgId = String(entry.id || '');
-        const matchedOwner = db.users
-          .filter((u) => u.igBusinessAccountId && u.igAccessToken && String(u.igBusinessAccountId) === entryIgId)
-          .sort((a, b) => new Date(b.igConnectedAt || 0) - new Date(a.igConnectedAt || 0))[0];
-        const activeAccount = matchedOwner || db.settings;
-
-        // Handle "I Followed — Send Link" button taps (messaging_postbacks)
-        for (const msgEvent of entry.messaging || []) {
-          const postbackPayload = msgEvent.postback?.payload || '';
-          const rawMsgText = String(msgEvent.message?.text || '').trim().toLowerCase();
-          const isTextFollowCheck = !postbackPayload && /^(followed|i followed|done)$/i.test(rawMsgText) && !msgEvent.message?.is_echo;
-          const senderId = msgEvent.sender?.id;
-          if ((postbackPayload.startsWith('CHECK_FOLLOW_') || isTextFollowCheck) && senderId) {
-            let ruleId = postbackPayload.startsWith('CHECK_FOLLOW_') ? postbackPayload.replace('CHECK_FOLLOW_', '') : '';
-            if (!ruleId && isTextFollowCheck) {
-              const recentFg = (db.logs || []).find((l) => l.status === 'follow_gate_sent' && (!matchedOwner || l.userId === matchedOwner.id));
-              ruleId = recentFg?.ruleId || (db.rules.find((r) => r.followGateEnabled && r.active && (!matchedOwner || r.userId === matchedOwner.id))?.id || '');
-            }
-            const rule = db.rules.find((r) => r.id === ruleId) || db.rules[0];
-            if (rule && activeAccount.igAccessToken) {
-              let isFollowing = true;
-              try {
-                const host = String(activeAccount.igAccessToken).startsWith('IG') ? 'graph.instagram.com' : 'graph.facebook.com';
-                const uResp = await fetch(`https://${host}/v21.0/${encodeURIComponent(senderId)}?fields=is_user_follow_business,username&access_token=${encodeURIComponent(activeAccount.igAccessToken)}`);
-                const uData = await uResp.json();
-                if (typeof uData.is_user_follow_business === 'boolean') {
-                  isFollowing = uData.is_user_follow_business;
-                }
-              } catch {}
-
-              if (isFollowing) {
-                rule.followsGainedCount = (rule.followsGainedCount || 0) + 1;
-                saveDb(db);
-                const trackedUrl = `${APP_BASE_URL}/r/${rule.id}`;
-                await sendInstagramGraphReply({
-                  accessToken: activeAccount.igAccessToken,
-                  recipientId: senderId,
-                  igAccountId: activeAccount.igBusinessAccountId,
-                  text: renderTemplate(rule.dmMessage, 'there'),
-                  buttons: [{ type: 'web_url', url: trackedUrl, title: (rule.ctaLabel || 'Open Link').slice(0, 20) }]
-                }).catch(() => {});
-              } else {
-                const profileUrl = activeAccount.igUsername
-                  ? `https://www.instagram.com/${activeAccount.igUsername}/`
-                  : 'https://www.instagram.com/';
-                await sendInstagramGraphReply({
-                  accessToken: activeAccount.igAccessToken,
-                  recipientId: senderId,
-                  igAccountId: activeAccount.igBusinessAccountId,
-                  text: 'Looks like you haven’t followed yet! Tap Visit Profile, hit Follow, then tap below:',
-                  buttons: [
-                    { type: 'web_url', url: profileUrl, title: 'Visit Profile' },
-                    { type: 'postback', title: 'I Followed — Send Link', payload: `CHECK_FOLLOW_${rule.id}` }
-                  ]
-                }).catch(() => {});
-              }
-              results.push({ postback: postbackPayload, isFollowing });
-            }
-          } else if (msgEvent.message?.text && !msgEvent.message?.is_echo && senderId) {
-            // Inbound DM or Instagram Story Reply trigger (check real follower status via Meta Graph API)
-            const isStory = Boolean(msgEvent.message?.reply_to?.story);
-            let isFollower = false;
-            let senderUsername = 'there';
-            if (activeAccount.igAccessToken) {
-              try {
-                const host = String(activeAccount.igAccessToken).startsWith('IG') ? 'graph.instagram.com' : 'graph.facebook.com';
-                const uResp = await fetch(`https://${host}/v21.0/${encodeURIComponent(senderId)}?fields=is_user_follow_business,username&access_token=${encodeURIComponent(activeAccount.igAccessToken)}`);
-                const uData = await uResp.json();
-                if (typeof uData.is_user_follow_business === 'boolean') isFollower = uData.is_user_follow_business;
-                if (uData.username) senderUsername = uData.username;
-              } catch {}
-            }
-            const out = await processAutomation(db, {
-              username: senderUsername,
-              commentText: msgEvent.message.text,
-              isFollower,
-              senderId,
-              targetUserId: matchedOwner?.id,
-              targetAccount: activeAccount,
-              triggerType: isStory ? 'story' : 'dm'
-            });
-            results.push(out);
-          }
-        }
-
-        for (const change of entry.changes || []) {
-          if (change.field === 'comments' && change.value) {
-            const val = change.value;
-            // Skip duplicate webhook deliveries, reply comments, and our own account's replies
-            if (!val.id || processedCommentIds.has(val.id)) continue;
-            if (val.parent_id) continue;
-            const fromUser = (val.from?.username || '').toLowerCase();
-            if (activeAccount.igUsername && fromUser === activeAccount.igUsername.toLowerCase()) continue;
-            if (activeAccount.igBusinessAccountId && String(val.from?.id) === String(activeAccount.igBusinessAccountId)) continue;
-            processedCommentIds.add(val.id);
-            if (processedCommentIds.size > 500) processedCommentIds.clear();
-
-            const out = await processAutomation(db, {
-              username: val.from?.username || 'instagram_user',
-              commentText: val.text || '',
-              isFollower: false,
-              commentId: val.id,
-              senderId: val.from?.id,
-              mediaId: val.media?.id,
-              targetUserId: matchedOwner?.id,
-              targetAccount: activeAccount
-            });
-            results.push(out);
-          }
-        }
-      }
-      return sendJson(res, 200, { received: true, processed: results.length });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message });
+      raw = await readRawBody(req, 2e6);
+    } catch {
+      return sendJson(res, 413, { error: 'Payload too large' });
     }
+    const db = loadDb();
+    if (!META_APP_SECRET) {
+      recordWebhookReject(db, 'META_APP_SECRET not configured');
+      return sendJson(res, 503, { error: 'Webhook not configured' });
+    }
+    if (!verifyMetaSignature(raw, req.headers['x-hub-signature-256'])) {
+      recordWebhookReject(db, req.headers['x-hub-signature-256'] ? 'bad signature' : 'missing signature');
+      return sendJson(res, 401, { error: 'Invalid signature' });
+    }
+    let payload;
+    try {
+      payload = JSON.parse(raw.toString('utf8'));
+    } catch {
+      return sendJson(res, 400, { error: 'Invalid JSON' });
+    }
+    sendJson(res, 200, { received: true });
+    processWebhookPayload(payload).catch((err) => console.error('Webhook processing error:', err.message));
+    return;
   }
 
   if (pathname === '/api/auth/me' && req.method === 'GET') {
@@ -906,18 +1273,25 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const email = String(body.email || '').trim().toLowerCase();
+      const purpose = body.purpose === 'reset' ? 'reset' : 'register';
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return sendJson(res, 400, { error: 'Please enter a valid email address.' });
       }
+      if (rateLimited(`otp:${clientIp(req)}`, 5, 15 * 60000) || rateLimited(`otp:${email}`, 3, 15 * 60000)) {
+        return sendJson(res, 429, { error: 'Too many code requests. Please wait 15 minutes.' });
+      }
       const db = loadDb();
+      if (purpose === 'reset' && !db.users.some((u) => u.email === email && !u.disabled)) {
+        // Do not reveal whether the email exists.
+        return sendJson(res, 200, { ok: true, sent: true });
+      }
       const brevoKey = db.settings.brevoApiKey || process.env.BREVO_API_KEY || '';
       const resendKey = db.settings.resendApiKey || process.env.RESEND_API_KEY || '';
       if (!brevoKey && !resendKey) {
         return sendJson(res, 200, { ok: true, sent: false, otpNotConfigured: true });
       }
-      const code = String(Math.floor(100000 + Math.random() * 900000));
-      db.otpCodes = db.otpCodes || {};
-      db.otpCodes[email] = { code, expiresAt: Date.now() + 10 * 60 * 1000, attempts: 0 };
+      const code = String(crypto.randomInt(100000, 1000000));
+      db.otpCodes[`${purpose}:${email}`] = { code, expiresAt: Date.now() + 10 * 60 * 1000, attempts: 0 };
       saveDb(db);
       const fromEmail = db.settings.otpFromEmail || process.env.OTP_FROM_EMAIL || 'flow@hancreative.in';
       const subject = `Your Flow Verification Code: ${code}`;
@@ -963,27 +1337,30 @@ const server = http.createServer(async (req, res) => {
       const phone = String(body.phone || '').trim();
       const password = String(body.password || '');
       const otp = String(body.otp || '').trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 4) {
-        return sendJson(res, 400, { error: 'Valid email and password (min 4 chars) required.' });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8) {
+        return sendJson(res, 400, { error: 'Valid email and password (min 8 characters) required.' });
+      }
+      if (rateLimited(`reg:${clientIp(req)}`, 5, 60 * 60000)) {
+        return sendJson(res, 429, { error: 'Too many sign-ups from this network. Try again later.' });
       }
       const db = loadDb();
       const otpActive = Boolean(db.settings.brevoApiKey || process.env.BREVO_API_KEY || db.settings.resendApiKey || process.env.RESEND_API_KEY);
       if (otpActive) {
-        const entry = db.otpCodes?.[email];
+        const entry = db.otpCodes?.[`register:${email}`];
         if (!entry || Date.now() > entry.expiresAt) {
           return sendJson(res, 400, { error: 'Please click "Send OTP" and enter the 6-digit code sent to your email.' });
         }
         entry.attempts = (entry.attempts || 0) + 1;
         if (entry.attempts > 5) {
-          delete db.otpCodes[email];
+          delete db.otpCodes[`register:${email}`];
           saveDb(db);
           return sendJson(res, 400, { error: 'Too many invalid OTP attempts. Request a new code.' });
         }
-        if (entry.code !== otp) {
+        if (!safeEqual(entry.code, otp)) {
           saveDb(db);
           return sendJson(res, 400, { error: 'Incorrect 6-digit OTP code.' });
         }
-        delete db.otpCodes[email];
+        delete db.otpCodes[`register:${email}`];
       }
       if (db.users.some((u) => u.email === email)) {
         return sendJson(res, 409, { error: 'Email already registered. Please sign in.' });
@@ -994,8 +1371,8 @@ const server = http.createServer(async (req, res) => {
         email,
         phone,
         passwordHash: hashPassword(password),
-        role: email === ADMIN_EMAIL ? 'admin' : 'user',
-        plan: email === ADMIN_EMAIL ? 'owner_free' : 'free',
+        role: 'user',
+        plan: 'free',
         priceInr: 0,
         igConnected: false,
         loginCount: 1,
@@ -1005,7 +1382,7 @@ const server = http.createServer(async (req, res) => {
       db.users.push(newUser);
       saveDb(db);
       const token = signToken({ id: newUser.id, role: newUser.role });
-      res.setHeader('Set-Cookie', `flow_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax`);
+      res.setHeader('Set-Cookie', sessionCookie(token));
       return sendJson(res, 201, { user: sanitizeUser(newUser) });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
@@ -1017,14 +1394,21 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const email = String(body.email || '').trim().toLowerCase();
       const password = String(body.password || '');
+      if (rateLimited(`login:${clientIp(req)}`, 20, 15 * 60000) || rateLimited(`login:${email}`, 10, 15 * 60000)) {
+        return sendJson(res, 429, { error: 'Too many sign-in attempts. Please wait 15 minutes.' });
+      }
       const db = loadDb();
-      const user = db.users.find((u) => u.email === email && u.passwordHash === hashPassword(password));
+      const candidate = db.users.find((u) => u.email === email);
+      if (candidate && !candidate.disabled && candidate.mustResetPassword && !candidate.passwordHash) {
+        return sendJson(res, 401, { error: 'For security, this password was reset on 12 Dec 2026. Use "Reset Password" or contact flow@hancreative.in.' });
+      }
+      const user = candidate && !candidate.disabled && verifyPassword(password, candidate.passwordHash) ? candidate : null;
       if (!user) return sendJson(res, 401, { error: 'Invalid email or password.' });
       user.loginCount = (user.loginCount || 0) + 1;
       user.lastLoginAt = new Date().toISOString();
       saveDb(db);
       const token = signToken({ id: user.id, role: user.role });
-      res.setHeader('Set-Cookie', `flow_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax`);
+      res.setHeader('Set-Cookie', sessionCookie(token));
       return sendJson(res, 200, { user: sanitizeUser(user) });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
@@ -1032,27 +1416,44 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/auth/logout' && req.method === 'POST') {
-    res.setHeader('Set-Cookie', 'flow_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
+    res.setHeader('Set-Cookie', 'flow_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax');
     return sendJson(res, 200, { ok: true });
   }
 
-  // Self-service Password Reset (Email + registered WhatsApp/Phone verification)
+  // Self-service Password Reset: requires the 6-digit code emailed to the account address.
   if (pathname === '/api/auth/reset-password' && req.method === 'POST') {
     try {
       const body = await readBody(req);
       const email = String(body.email || '').trim().toLowerCase();
-      const phone = String(body.phone || '').replace(/\D/g, '');
+      const otp = String(body.otp || '').trim();
       const newPassword = String(body.newPassword || '');
-      if (!email || !phone || newPassword.length < 4) {
-        return sendJson(res, 400, { error: 'Enter email, registered WhatsApp number, and new password (min 4 chars).' });
-      }
       const db = loadDb();
-      const user = db.users.find((u) => u.email === email);
-      const savedPhone = String(user?.phone || '').replace(/\D/g, '');
-      if (!user || !savedPhone || (savedPhone !== phone && !savedPhone.endsWith(phone.slice(-10)))) {
-        return sendJson(res, 400, { error: 'Email or WhatsApp number did not match. Contact support via Help.' });
+      const otpActive = Boolean(db.settings.brevoApiKey || process.env.BREVO_API_KEY || db.settings.resendApiKey || process.env.RESEND_API_KEY);
+      if (!otpActive) {
+        return sendJson(res, 400, { error: 'Self-service reset is not available yet. Email flow@hancreative.in from your registered email and we will reset it for you.' });
       }
+      if (!email || !/^\d{6}$/.test(otp) || newPassword.length < 8) {
+        return sendJson(res, 400, { error: 'Enter your email, the 6-digit code we emailed you, and a new password (min 8 characters).' });
+      }
+      if (rateLimited(`reset:${clientIp(req)}`, 10, 15 * 60000)) {
+        return sendJson(res, 429, { error: 'Too many attempts. Please wait 15 minutes.' });
+      }
+      const key = `reset:${email}`;
+      const entry = db.otpCodes[key];
+      const user = db.users.find((u) => u.email === email && !u.disabled);
+      if (!entry || Date.now() > entry.expiresAt || !user || user.role === 'admin') {
+        return sendJson(res, 400, { error: 'Code expired or invalid. Request a new code.' });
+      }
+      entry.attempts = (entry.attempts || 0) + 1;
+      if (entry.attempts > 5 || !safeEqual(entry.code, otp)) {
+        if (entry.attempts > 5) delete db.otpCodes[key];
+        saveDb(db);
+        return sendJson(res, 400, { error: 'Incorrect code.' });
+      }
+      delete db.otpCodes[key];
       user.passwordHash = hashPassword(newPassword);
+      user.mustResetPassword = false;
+      user.sessionsValidAfter = Date.now();
       saveDb(db);
       return sendJson(res, 200, { ok: true });
     } catch (err) {
@@ -1066,11 +1467,14 @@ const server = http.createServer(async (req, res) => {
       const admin = getSessionUser(req, db);
       if (!admin || admin.role !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
       const userId = pathname.split('/')[4];
-      const body = await readBody(req);
-      const newPassword = String(body.newPassword || 'Flow1234');
+      const newPassword = randomPassword();
       const target = db.users.find((u) => u.id === userId);
       if (!target) return sendJson(res, 404, { error: 'User not found.' });
+      if (target.role === 'admin') return sendJson(res, 400, { error: 'The admin password is set via ADMIN_PASSWORD in Render.' });
       target.passwordHash = hashPassword(newPassword);
+      target.mustResetPassword = false;
+      target.disabled = false;
+      target.sessionsValidAfter = Date.now();
       saveDb(db);
       return sendJson(res, 200, { ok: true, tempPassword: newPassword });
     } catch (err) {
@@ -1115,15 +1519,22 @@ const server = http.createServer(async (req, res) => {
     }
     const redirectUri = `${APP_BASE_URL}/api/auth/instagram/callback`;
     const scope = 'instagram_basic,instagram_manage_comments,instagram_manage_messages,pages_show_list,pages_read_engagement,business_management';
-    const oauthUrl = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(META_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code&auth_type=rerequest`;
-    res.writeHead(302, { Location: oauthUrl });
+    const state = crypto.randomBytes(16).toString('hex');
+    const oauthUrl = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(META_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code&auth_type=rerequest&state=${state}`;
+    res.writeHead(302, {
+      Location: oauthUrl,
+      'Set-Cookie': `flow_oauth_state=${state}; Path=/api/auth/instagram; HttpOnly; Secure; SameSite=Lax; Max-Age=900`
+    });
     return res.end();
   }
 
   if (pathname === '/api/auth/instagram/callback' && req.method === 'GET') {
     const code = url.searchParams.get('code');
-    if (!code || !META_APP_ID || !META_APP_SECRET) {
-      res.writeHead(302, { Location: '/?ig_error=oauth_failed' });
+    const stateParam = url.searchParams.get('state') || '';
+    const stateCookie = ((req.headers.cookie || '').match(/(?:^|;\s*)flow_oauth_state=([a-f0-9]+)/) || [])[1] || '';
+    const sessionUser = getSessionUser(req, loadDb());
+    if (!code || !META_APP_ID || !META_APP_SECRET || !sessionUser || !safeEqual(stateParam, stateCookie)) {
+      res.writeHead(302, { Location: '/?ig_error=oauth_failed', 'Set-Cookie': 'flow_oauth_state=; Path=/api/auth/instagram; Max-Age=0' });
       return res.end();
     }
     try {
@@ -1137,6 +1548,11 @@ const server = http.createServer(async (req, res) => {
       }
       const db = loadDb();
       const user = getSessionUser(req, db);
+      try {
+        const meResp = await fetch(`https://graph.facebook.com/v21.0/me?fields=id&access_token=${encodeURIComponent(tokenData.access_token)}`, { signal: AbortSignal.timeout(8000) });
+        const me = await meResp.json();
+        if (user && me?.id) user.metaUserId = String(me.id);
+      } catch {}
       let igUsername = '';
       let igAccountId = '';
       let activeToken = tokenData.access_token;
@@ -1175,22 +1591,29 @@ const server = http.createServer(async (req, res) => {
         } catch {}
       }
 
-      if (user) {
-        user.igConnected = true;
-        user.igUsername = igUsername;
-        user.igBusinessAccountId = igAccountId;
-        user.igAccessToken = activeToken;
-        user.igConnectedAt = new Date().toISOString();
-        grantIgTrialIfEligible(db, user, igAccountId);
+      if (!user) {
+        res.writeHead(302, { Location: '/?ig_error=oauth_failed' });
+        return res.end();
       }
-      if (!user || user.role === 'admin') {
+      user.igConnected = true;
+      user.igUsername = igUsername;
+      user.igBusinessAccountId = igAccountId;
+      user.igAccessToken = activeToken;
+      user.igConnectedAt = new Date().toISOString();
+      user.igTokenStatus = 'ok';
+      user.igTokenError = '';
+      grantIgTrialIfEligible(db, user, igAccountId);
+      if (user.role === 'admin') {
         db.settings.igAccessToken = activeToken;
         db.settings.igBusinessAccountId = igAccountId;
         db.settings.igUsername = igUsername;
         db.settings.mode = 'live';
       }
       saveDb(db);
-      res.writeHead(302, { Location: igUsername ? `/?ig_connected=${encodeURIComponent(igUsername)}` : '/?ig_connected=1' });
+      res.writeHead(302, {
+        Location: igUsername ? `/?ig_connected=${encodeURIComponent(igUsername)}` : '/?ig_connected=1',
+        'Set-Cookie': 'flow_oauth_state=; Path=/api/auth/instagram; Max-Age=0'
+      });
       return res.end();
     } catch {
       res.writeHead(302, { Location: '/?ig_error=exchange_failed' });
@@ -1320,7 +1743,8 @@ const server = http.createServer(async (req, res) => {
           name: email.split('@')[0],
           email,
           phone: '',
-          passwordHash: hashPassword('Flow1234'),
+          passwordHash: '',
+          mustResetPassword: true,
           role: 'user',
           plan,
           priceInr: 0,
@@ -1337,8 +1761,14 @@ const server = http.createServer(async (req, res) => {
         user.planStartDate = now.toISOString();
         user.planEndDate = endDate;
       }
+      let tempPassword = null;
+      if (created) {
+        tempPassword = randomPassword();
+        user.passwordHash = hashPassword(tempPassword);
+        user.mustResetPassword = false;
+      }
       saveDb(db);
-      return sendJson(res, 200, { ok: true, created, tempPassword: created ? 'Flow1234' : null, user: sanitizeUser(user) });
+      return sendJson(res, 200, { ok: true, created, tempPassword, user: sanitizeUser(user) });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
     }
@@ -1589,25 +2019,44 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { leads });
   }
 
+  // Lead submission: signed-in owners, or the public Mini Website form of a real creator (validated + rate limited)
   if (pathname === '/api/leads' && req.method === 'POST') {
     try {
       const db = loadDb();
       const user = getSessionUser(req, db);
-      const body = await readBody(req);
-      db.leads = db.leads || [];
+      const body = await readBody(req, 20000);
+      const email = String(body.email || '').trim().slice(0, 120);
+      const phone = String(body.phone || '').replace(/[^0-9+]/g, '').slice(0, 16);
+      const emailOk = !email || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+      const phoneOk = !phone || /^\+?\d{8,15}$/.test(phone);
+      if ((!email && !phone) || !emailOk || !phoneOk) {
+        return sendJson(res, 400, { error: 'Please enter a valid WhatsApp number or email.' });
+      }
+      let ownerId = user?.id;
+      if (!ownerId) {
+        if (rateLimited(`lead:${clientIp(req)}`, 5, 10 * 60000)) {
+          return sendJson(res, 429, { error: 'Too many submissions. Please try again later.' });
+        }
+        const creator = db.users.find((u) => u.id === String(body.userId || '') && !u.disabled);
+        if (!creator || creator.bioProfile?.leadFormEnabled === false || db.settings.features?.bioLink === false) {
+          return sendJson(res, 400, { error: 'This form is not accepting submissions.' });
+        }
+        ownerId = creator.id;
+      }
       const lead = {
         id: `lead_${crypto.randomUUID().slice(0, 8)}`,
-        userId: user?.id || String(body.userId || 'public'),
-        igHandle: String(body.igHandle || '@visitor'),
-        email: String(body.email || '').trim(),
-        phone: String(body.phone || '').trim(),
-        sourceText: String(body.sourceText || 'Manual / Form'),
-        ruleId: String(body.ruleId || ''),
+        userId: ownerId,
+        igHandle: String(body.igHandle || '@visitor').slice(0, 60),
+        email,
+        phone,
+        sourceText: user ? String(body.sourceText || 'Manual / Form').slice(0, 120) : 'Mini Website Form',
+        ruleId: user ? String(body.ruleId || '').slice(0, 40) : '',
         createdAt: new Date().toISOString()
       };
       db.leads.unshift(lead);
+      if (db.leads.length > 2000) db.leads = db.leads.slice(0, 2000);
       saveDb(db);
-      return sendJson(res, 201, { lead });
+      return sendJson(res, 201, { ok: true, lead: user ? lead : undefined });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
     }
@@ -1616,14 +2065,23 @@ const server = http.createServer(async (req, res) => {
   // Built-in PDF / Lead Magnet Upload & Hosting
   if (pathname === '/api/upload' && req.method === 'POST') {
     try {
-      const body = await readBody(req);
-      const rawName = String(body.filename || 'lead-magnet.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
-      const safeName = `${Date.now()}_${rawName}`;
+      const db = loadDb();
+      const user = getSessionUser(req, db);
+      if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
+      if (db.settings.features?.pdfHosting === false) return sendJson(res, 403, { error: 'PDF hosting is disabled.' });
+      if (rateLimited(`upload:${user.id}`, 10, 60 * 60000)) return sendJson(res, 429, { error: 'Upload limit reached. Try again later.' });
+      const body = await readBody(req, 7.5e6);
+      const rawName = String(body.filename || 'lead-magnet.pdf').replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
+      if (!/\.pdf$/i.test(rawName)) return sendJson(res, 400, { error: 'Only PDF files can be uploaded.' });
+      const safeName = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${rawName}`;
       const b64 = String(body.dataBase64 || '').split(',').pop();
       if (!b64) return sendJson(res, 400, { error: 'No file data provided.' });
       const buf = Buffer.from(b64, 'base64');
       if (buf.length > 5 * 1024 * 1024) {
         return sendJson(res, 400, { error: 'File must be under 5 MB.' });
+      }
+      if (buf.subarray(0, 5).toString('latin1') !== '%PDF-') {
+        return sendJson(res, 400, { error: 'This file is not a valid PDF.' });
       }
       fs.writeFileSync(path.join(UPLOADS_DIR, safeName), buf);
       return sendJson(res, 201, {
@@ -1638,10 +2096,8 @@ const server = http.createServer(async (req, res) => {
   if (pathname.startsWith('/files/') && req.method === 'GET') {
     const fname = decodeURIComponent(pathname.slice(7));
     const fpath = path.join(UPLOADS_DIR, path.basename(fname));
-    if (fs.existsSync(fpath) && fs.statSync(fpath).isFile()) {
-      const ext = path.extname(fpath).toLowerCase();
-      const mime = ext === '.pdf' ? 'application/pdf' : 'application/octet-stream';
-      res.writeHead(200, { 'Content-Type': mime });
+    if (/\.pdf$/i.test(fpath) && fs.existsSync(fpath) && fs.statSync(fpath).isFile()) {
+      res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Security-Policy': "default-src 'none'; sandbox" });
       return fs.createReadStream(fpath).pipe(res);
     }
     res.writeHead(404, { 'Content-Type': 'text/plain' });
@@ -1659,11 +2115,16 @@ const server = http.createServer(async (req, res) => {
       if (!rawUrl) return sendJson(res, 400, { error: 'Please enter a website URL.' });
       if (!/^https?:\/\//i.test(rawUrl)) rawUrl = 'https://' + rawUrl;
       const parsed = new URL(rawUrl);
-      if (!['http:', 'https:'].includes(parsed.protocol)) {
+      if (!['http:', 'https:'].includes(parsed.protocol) || (parsed.port && !['80', '443'].includes(parsed.port))) {
         return sendJson(res, 400, { error: 'Only http/https URLs are supported.' });
+      }
+      if (rateLimited(`scan:${user.id}`, 20, 60 * 60000)) return sendJson(res, 429, { error: 'Too many scans. Try later.' });
+      if (!(await isPublicHost(parsed.hostname))) {
+        return sendJson(res, 400, { error: 'That address cannot be scanned.' });
       }
       const resp = await fetch(parsed.toString(), {
         headers: { 'User-Agent': 'FlowSmartCloserBot/1.0 (+https://flow.hancreative.in)' },
+        redirect: 'error',
         signal: AbortSignal.timeout(8000)
       });
       if (!resp.ok) return sendJson(res, 400, { error: `Could not read website (HTTP ${resp.status}).` });
@@ -2025,18 +2486,25 @@ const server = http.createServer(async (req, res) => {
     const activeIgPic = user
       ? (user.igProfilePic || (user.role === 'admin' ? db.settings.igProfilePic : ''))
       : '';
+    const publicSettings = { ...db.settings };
+    for (const k of ['verifyToken', 'sessionEpoch', 'razorpayKeySecret', 'geminiApiKey', 'brevoApiKey', 'resendApiKey', 'igAccessToken', 'igBusinessAccountId', 'igUsername', 'igProfilePic']) {
+      delete publicSettings[k];
+    }
+    if (user?.role === 'admin') publicSettings.verifyToken = process.env.META_VERIFY_TOKEN ? '(set in Render)' : (db.settings.verifyToken || '');
     return sendJson(res, 200, {
       settings: {
-        ...db.settings,
+        ...publicSettings,
         igUsername: activeIgUser || '',
         igProfilePic: activeIgPic || '',
         igBusinessAccountId: activeIgId || '',
         mode: activeToken ? 'live' : 'simulation',
         igAccessToken: activeToken ? '••••••••' : '',
-        razorpayKeySecret: db.settings.razorpayKeySecret ? '••••••••' : '',
-        geminiApiKey: db.settings.geminiApiKey ? '••••••••' : '',
-        brevoApiKey: db.settings.brevoApiKey ? '••••••••' : '',
-        resendApiKey: db.settings.resendApiKey ? '••••••••' : '',
+        razorpayKeySecret: user?.role === 'admin' && db.settings.razorpayKeySecret ? '••••••••' : '',
+        geminiApiKey: user?.role === 'admin' && db.settings.geminiApiKey ? '••••••••' : '',
+        brevoApiKey: user?.role === 'admin' && db.settings.brevoApiKey ? '••••••••' : '',
+        resendApiKey: user?.role === 'admin' && db.settings.resendApiKey ? '••••••••' : '',
+        igTokenStatus: user ? (user.igTokenStatus || '') : '',
+        igTokenError: user ? (user.igTokenError || '') : '',
         otpRequired: Boolean(db.settings.brevoApiKey || process.env.BREVO_API_KEY || db.settings.resendApiKey || process.env.RESEND_API_KEY)
       },
       rules,
@@ -2160,7 +2628,22 @@ const server = http.createServer(async (req, res) => {
       if (db.rules[idx].userId !== user.id && user.role !== 'admin') {
         return sendJson(res, 403, { error: 'You can only edit your own automations.' });
       }
-      db.rules[idx] = { ...db.rules[idx], ...body, id, userId: db.rules[idx].userId };
+      const EDITABLE = ['triggerType', 'name', 'postId', 'postTitle', 'keywords', 'matchType', 'active', 'publicReplyEnabled',
+        'publicReplies', 'followGateEnabled', 'nonFollowerMessage', 'dmMessage', 'ctaLabel', 'ctaUrl', 'smartFuzzyEnabled',
+        'leadCaptureEnabled', 'leadCapturePrompt', 'businessBrief', 'followUpEnabled', 'followUpDelayMin', 'followUpMessage', 'webhookUrl'];
+      const patch = {};
+      for (const k of EDITABLE) if (k in body) patch[k] = body[k];
+      if ('triggerType' in patch && !['comment', 'dm', 'story'].includes(patch.triggerType)) delete patch.triggerType;
+      if ('keywords' in patch && !Array.isArray(patch.keywords)) patch.keywords = String(patch.keywords || '').split(',').map((x) => x.trim()).filter(Boolean);
+      if ('publicReplies' in patch && !Array.isArray(patch.publicReplies)) delete patch.publicReplies;
+      for (const k of ['active', 'publicReplyEnabled', 'followGateEnabled', 'smartFuzzyEnabled', 'leadCaptureEnabled', 'followUpEnabled']) {
+        if (k in patch) patch[k] = Boolean(patch[k]);
+      }
+      if ('followUpDelayMin' in patch) patch.followUpDelayMin = Math.min(120, Math.max(1, Number(patch.followUpDelayMin) || 10));
+      for (const k of ['name', 'postId', 'postTitle', 'nonFollowerMessage', 'dmMessage', 'ctaLabel', 'ctaUrl', 'leadCapturePrompt', 'businessBrief', 'followUpMessage', 'webhookUrl']) {
+        if (k in patch) patch[k] = String(patch[k] ?? '').slice(0, 4000);
+      }
+      db.rules[idx] = { ...db.rules[idx], ...patch, id, userId: db.rules[idx].userId };
       saveDb(db);
       return sendJson(res, 200, { rule: db.rules[idx] });
     } catch (err) {
@@ -2188,13 +2671,14 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const db = loadDb();
       const user = getSessionUser(req, db);
+      if (!user) return sendJson(res, 401, { error: 'Sign in to test your automations.' });
       const result = await processAutomation(db, {
         username: String(body.username || '@demo_user'),
         commentText: String(body.commentText || ''),
         isFollower: Boolean(body.isFollower),
         ruleId: body.ruleId || undefined,
         triggerType: ['comment', 'dm', 'story'].includes(body.triggerType) ? body.triggerType : 'comment',
-        targetUserId: user?.id || undefined,
+        targetUserId: user.id,
         isSimulation: true
       });
       return sendJson(res, 200, result);
@@ -2209,10 +2693,14 @@ const server = http.createServer(async (req, res) => {
       const db = loadDb();
       const user = getSessionUser(req, db);
       if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
+      if (user.role !== 'admin') {
+        return sendJson(res, 200, { ok: true, mode: user.igAccessToken ? 'live' : 'simulation', note: 'Connect Instagram with the Connect button.' });
+      }
       const nextIgId = body.igBusinessAccountId ?? user.igBusinessAccountId ?? '';
       user.igBusinessAccountId = nextIgId;
       if (body.igAccessToken && body.igAccessToken !== '••••••••') {
         user.igAccessToken = body.igAccessToken;
+        user.igTokenStatus = '';
       }
       user.igConnected = Boolean(user.igAccessToken);
       if (user.role === 'admin') {
@@ -2222,7 +2710,7 @@ const server = http.createServer(async (req, res) => {
             : db.settings.igAccessToken;
         db.settings = {
           ...db.settings,
-          verifyToken: body.verifyToken ?? db.settings.verifyToken,
+          verifyToken: body.verifyToken && body.verifyToken !== '(set in Render)' && String(body.verifyToken).length >= 12 ? body.verifyToken : db.settings.verifyToken,
           igBusinessAccountId: body.igBusinessAccountId ?? db.settings.igBusinessAccountId,
           igAccessToken: nextToken,
           demoVideoUrl: body.demoVideoUrl ?? db.settings.demoVideoUrl ?? '',
@@ -2244,6 +2732,50 @@ const server = http.createServer(async (req, res) => {
     return res.end(legalShell('Privacy Policy', `<h1>Privacy Policy</h1><p>Flow (<strong>flow.hancreative.in</strong>), operated by <strong>HanCreative</strong>, processes Instagram comment, story, and messaging webhook events solely to deliver automated replies and direct messages configured by the account owner.</p><h2>Data Usage &amp; Security</h2><p>We connect exclusively through official Meta Graph APIs (OAuth). We never ask for or store your Instagram password, and we do not sell, rent, or share user data with third parties.</p><h2>Contact &amp; Deletion</h2><p>For privacy questions, email <a href="mailto:flow@hancreative.in">flow@hancreative.in</a>. To delete your data, visit <a href="/data-deletion">/data-deletion</a>.</p>`));
   }
 
+  // Meta "Data deletion callback": Meta POSTs signed_request when a person removes the app in Facebook settings.
+  if (pathname === '/data-deletion' && req.method === 'POST') {
+    try {
+      const raw = (await readRawBody(req, 20000)).toString('utf8');
+      const signed = new URLSearchParams(raw).get('signed_request') || '';
+      const [encSig, encPayload] = signed.split('.');
+      if (!META_APP_SECRET || !encSig || !encPayload) return sendJson(res, 400, { error: 'Invalid request' });
+      const expected = crypto.createHmac('sha256', META_APP_SECRET).update(encPayload).digest('base64url');
+      if (!safeEqual(encSig.replace(/=+$/, ''), expected)) return sendJson(res, 400, { error: 'Invalid signature' });
+      const data = JSON.parse(Buffer.from(encPayload, 'base64url').toString('utf8'));
+      const metaUserId = String(data.user_id || '');
+      const db = loadDb();
+      const code = `del_${crypto.randomBytes(6).toString('hex')}`;
+      let removed = 0;
+      for (const u of db.users.filter((x) => metaUserId && x.metaUserId === metaUserId)) {
+        // Remove Instagram/Facebook-derived data for this person; the Flow login account itself stays.
+        u.igAccessToken = ''; u.igBusinessAccountId = ''; u.igUsername = ''; u.igConnected = false; u.igProfilePic = '';
+        db.logs = db.logs.filter((l) => l.userId !== u.id);
+        db.leads = db.leads.filter((l) => l.userId !== u.id);
+        db.pendingFollowUps = db.pendingFollowUps.filter((f) => f.ownerId !== u.id);
+        for (const k of Object.keys(db.dmMemories)) if (k.startsWith(`${u.id}:`)) delete db.dmMemories[k];
+        if (u.role === 'admin') { db.settings.igAccessToken = ''; db.settings.igBusinessAccountId = ''; db.settings.igUsername = ''; }
+        removed++;
+      }
+      db.deletionRequests = Array.isArray(db.deletionRequests) ? db.deletionRequests : [];
+      db.deletionRequests.unshift({ code, at: new Date().toISOString(), matchedAccounts: removed, status: removed ? 'completed' : 'no_matching_data' });
+      db.deletionRequests = db.deletionRequests.slice(0, 500);
+      saveDb(db);
+      return sendJson(res, 200, { url: `${APP_BASE_URL}/data-deletion?code=${code}`, confirmation_code: code });
+    } catch {
+      return sendJson(res, 400, { error: 'Invalid request' });
+    }
+  }
+
+  if (pathname === '/data-deletion' && req.method === 'GET' && url.searchParams.get('code')) {
+    const db = loadDb();
+    const code = String(url.searchParams.get('code')).slice(0, 40);
+    const reqRec = (db.deletionRequests || []).find((d) => d.code === code);
+    res.writeHead(reqRec ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(legalShell('Data Deletion Status', reqRec
+      ? `<h1>Data Deletion Request</h1><p>Confirmation code: <code>${code.replace(/[^a-z0-9_]/gi, '')}</code></p><p>Received: ${reqRec.at.slice(0, 10)}. Status: <strong>${reqRec.status === 'completed' ? 'Completed – Instagram connection data, automation logs and captured leads were deleted.' : 'Completed – no Flow data was linked to this Facebook account.'}</strong></p>`
+      : '<h1>Data Deletion Request</h1><p>No request found for this code.</p>'));
+  }
+
   if (pathname === '/data-deletion' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(legalShell('Data Deletion', `<h1>User Data Deletion Instructions</h1><p>You can disconnect your Instagram account and delete your Flow automation rules, leads, and logs at any time from your Flow dashboard under <strong>Plans &amp; Connect</strong>, or by revoking app access in your Instagram/Facebook <strong>Settings &rarr; Apps and Websites</strong>.</p><p>You may also request full account removal by emailing <a href="mailto:flow@hancreative.in">flow@hancreative.in</a> from your registered email address.</p>`));
@@ -2254,42 +2786,103 @@ const server = http.createServer(async (req, res) => {
     return res.end(legalShell('Terms & Refund Policy', `<h1>Terms of Service &amp; Refund Policy</h1><p>Flow (<strong>flow.hancreative.in</strong>), a SaaS product by <strong>HanCreative</strong>, provides Instagram comment-to-DM, story reply, Mini Creator Website, and Smart Closer AI automation using official Meta Graph APIs. Users are responsible for complying with Instagram and Meta platform policies.</p><h2>Plans &amp; Billing</h2><p>Flow offers a Free plan (₹0, up to 100 DMs/month), <strong>Creator</strong> (₹399/month or ₹3,990/year), <strong>Pro + Smart Closer</strong> (₹799/month or ₹7,990/year), and <strong>Agency</strong> (₹2,499/month or ₹24,990/year for 5 Instagram accounts). Eligible new Instagram Professional accounts also receive a 14-day trial.</p><h2>Cancellation &amp; Refunds</h2><p>Paid plans can be cancelled anytime before the next billing cycle. If you experience a technical issue connecting your Instagram Professional account within 7 days of purchase that our team cannot resolve, contact <a href="mailto:flow@hancreative.in">flow@hancreative.in</a> for a full refund.</p>`));
   }
 
-  // Static files (prefer root index.html when uploaded to repo root, else public/index.html)
-  const safePath = pathname === '/' ? '/index.html' : pathname;
-  const rootFallback = path.join(__dirname, safePath);
-  const pubPath = path.join(PUBLIC_DIR, safePath);
-  let filePath = pubPath;
-  if (rootFallback.startsWith(__dirname) && fs.existsSync(rootFallback) && fs.statSync(rootFallback).isFile()) {
-    filePath = rootFallback;
+  // Admin: global automation switch + health (no secrets returned)
+  if (pathname === '/api/admin/automation' && req.method === 'GET') {
+    const db = loadDb();
+    const admin = getSessionUser(req, db);
+    if (!admin || admin.role !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const recentLogs = db.logs.slice(0, 20).map((l) => ({ at: l.timestamp, rule: l.ruleName, trigger: l.triggerType, status: l.status, followerStatus: l.followerStatus, dmOk: l.delivery?.dm?.ok ?? null, error: l.delivery?.dm?.error || '' }));
+    return sendJson(res, 200, {
+      automationPaused: db.settings.automationPaused,
+      dmAutomationEnabled: db.settings.dmAutomationEnabled,
+      storage: storageMode,
+      webhookSecretConfigured: Boolean(META_APP_SECRET),
+      authSecretConfigured: Boolean(process.env.AUTH_SECRET && process.env.AUTH_SECRET.length >= 16),
+      adminPasswordConfigured: Boolean(ADMIN_PASSWORD),
+      pendingFollowUps: db.pendingFollowUps.length,
+      processedEvents: Object.keys(db.processedEvents).length,
+      lastWebhookRejects: db.webhookRejects.slice(0, 5),
+      connectedAccounts: db.users.filter((u) => u.igAccessToken).map((u) => ({ user: u.id, ig: u.igUsername, tokenStatus: u.igTokenStatus || 'unknown', connectedAt: u.igConnectedAt })),
+      recentLogs
+    });
   }
-  if ((filePath.startsWith(PUBLIC_DIR) || filePath.startsWith(__dirname)) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-    const ext = path.extname(filePath).toLowerCase();
-    const mime =
-      ext === '.html'
-        ? 'text/html; charset=utf-8'
-        : ext === '.js'
-        ? 'application/javascript'
-        : ext === '.css'
-        ? 'text/css'
-        : ext === '.jpg' || ext === '.jpeg'
-        ? 'image/jpeg'
-        : ext === '.png'
-        ? 'image/png'
-        : ext === '.webp'
-        ? 'image/webp'
-        : ext === '.svg'
-        ? 'image/svg+xml'
-        : ext === '.gif'
-        ? 'image/gif'
-        : ext === '.ico'
-        ? 'image/x-icon'
-        : 'application/octet-stream';
-    const headers = { 'Content-Type': mime };
-    if (['.jpg', '.jpeg', '.png', '.webp', '.svg', '.gif', '.ico'].includes(ext)) {
-      headers['Cache-Control'] = 'public, max-age=86400';
+
+  if (pathname === '/api/admin/automation' && req.method === 'POST') {
+    try {
+      const db = loadDb();
+      const admin = getSessionUser(req, db);
+      if (!admin || admin.role !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+      const body = await readBody(req);
+      if (typeof body.automationPaused === 'boolean') db.settings.automationPaused = body.automationPaused;
+      // Inbound DM automation can only be switched on deliberately with an explicit confirmation phrase.
+      if (body.dmAutomationEnabled === false) db.settings.dmAutomationEnabled = false;
+      if (body.dmAutomationEnabled === true && body.confirm === 'ENABLE DM AUTOMATION') db.settings.dmAutomationEnabled = true;
+      db.settings.automationChangedAt = new Date().toISOString();
+      saveDb(db);
+      return sendJson(res, 200, { ok: true, automationPaused: db.settings.automationPaused, dmAutomationEnabled: db.settings.dmAutomationEnabled });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
     }
-    res.writeHead(200, headers);
-    return fs.createReadStream(filePath).pipe(res);
+  }
+
+  // Signed-in user: check whether the stored Instagram token is still valid (token never returned)
+  if (pathname === '/api/instagram/token-status' && req.method === 'GET') {
+    const db = loadDb();
+    const user = getSessionUser(req, db);
+    if (!user) return sendJson(res, 401, { error: 'Sign in required.' });
+    const token = user.igAccessToken || '';
+    if (!token) return sendJson(res, 200, { connected: false });
+    if (!META_APP_ID || !META_APP_SECRET) return sendJson(res, 200, { connected: true, checked: false, reason: 'App credentials not configured' });
+    try {
+      const r = await fetch(`https://graph.facebook.com/v21.0/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(META_APP_ID + '|' + META_APP_SECRET)}`, { signal: AbortSignal.timeout(10000) });
+      const d = (await r.json().catch(() => ({}))).data || {};
+      user.igTokenStatus = d.is_valid ? 'ok' : 'invalid';
+      user.igTokenError = d.is_valid ? '' : (d.error?.message ? String(d.error.message).slice(0, 200) : 'Token not valid - reconnect Instagram');
+      user.igTokenCheckedAt = new Date().toISOString();
+      saveDb(db);
+      return sendJson(res, 200, {
+        connected: true,
+        checked: true,
+        isValid: Boolean(d.is_valid),
+        type: d.type || '',
+        appMatches: String(d.app_id || '') === String(META_APP_ID),
+        expiresAt: d.expires_at ? new Date(d.expires_at * 1000).toISOString() : 'never',
+        dataAccessExpiresAt: d.data_access_expires_at ? new Date(d.data_access_expires_at * 1000).toISOString() : '',
+        scopes: d.scopes || [],
+        igUsername: user.igUsername || ''
+      });
+    } catch (err) {
+      return sendJson(res, 200, { connected: true, checked: false, reason: err.message });
+    }
+  }
+
+  // Static files: ONLY the public/ folder (the app folder holds the database and source code).
+  let relPath = pathname === '/' ? '/index.html' : pathname;
+  try { relPath = decodeURIComponent(relPath); } catch { relPath = '/index.html'; }
+  let filePath = path.resolve(PUBLIC_DIR, '.' + path.posix.normalize(relPath));
+  // If the deployed repo has no public/ copy, allow ONLY these named root assets.
+  const ROOT_ASSETS = /^\/(index\.html|flow-app-icon\.(png|jpg)|avatars\/[a-z0-9_-]+\.(jpg|png|webp))$/i;
+  if (!fs.existsSync(filePath) && ROOT_ASSETS.test(path.posix.normalize(relPath))) {
+    filePath = path.resolve(__dirname, '.' + path.posix.normalize(relPath));
+  }
+  const allowedBase = filePath.startsWith(PUBLIC_DIR + path.sep) || (ROOT_ASSETS.test(path.posix.normalize(relPath)) && filePath.startsWith(__dirname + path.sep));
+  const isHidden = filePath.split(path.sep).some((seg) => seg.startsWith('.'));
+  if (allowedBase && !isHidden && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+    const ext = path.extname(filePath).toLowerCase();
+    const MIME = {
+      '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.gif': 'image/gif',
+      '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain'
+    };
+    const mime = MIME[ext];
+    if (mime) {
+      const headers = { 'Content-Type': mime };
+      if (['.jpg', '.jpeg', '.png', '.webp', '.svg', '.gif', '.ico'].includes(ext)) {
+        headers['Cache-Control'] = 'public, max-age=86400';
+      }
+      res.writeHead(200, headers);
+      return fs.createReadStream(filePath).pipe(res);
+    }
   }
 
   res.writeHead(404, { 'Content-Type': 'text/plain' });
@@ -2300,4 +2893,14 @@ initDb().finally(() => {
   server.listen(PORT, () => {
     console.log(`Flow running at http://localhost:${PORT}`);
   });
+  setInterval(() => { runFollowUps().catch((err) => console.error('Follow-up error:', err.message)); }, 60000).unref();
+  runFollowUps().catch(() => {});
 });
+
+async function shutdown(signal) {
+  console.log(`${signal} received - saving data before exit.`);
+  try { await flushDb(); } catch {}
+  process.exit(0);
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
